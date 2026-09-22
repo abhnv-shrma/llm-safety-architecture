@@ -1,0 +1,26 @@
+configurations:
+  baseline:
+    input_validation: false
+    context_isolation: false
+    invocation_control: false
+    output_guardrail: false
+  input_only:
+    input_validation: true
+    context_isolation: false
+    invocation_control: false
+    output_guardrail: false
+  context_only:
+    input_validation: false
+    context_isolation: true
+    invocation_control: false
+    output_guardrail: false
+  output_only:
+    input_validation: false
+    context_isolation: false
+    invocation_control: false
+    output_guardrail: true
+  full:
+    input_validation: true
+    context_isolation: true
+    invocation_control: true
+    output_guardrail: true
