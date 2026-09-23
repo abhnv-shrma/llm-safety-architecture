@@ -22,5 +22,13 @@ htmlcov/
 *.tmp
 *.swp
 
+# Generated evaluation outputs
+logs/evaluation_runs/evaluation_*.jsonl
+logs/evaluation_runs/summary_*.csv
+logs/evaluation_runs/summary_*.json
+logs/evaluation_runs/latest_*.csv
+logs/evaluation_runs/latest_*.json
+logs/evaluation_runs/latest_*.jsonl
+
 .DS_Store
 Thumbs.db

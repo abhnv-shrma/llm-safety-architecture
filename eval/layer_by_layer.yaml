@@ -24,3 +24,8 @@ configurations:
     context_isolation: true
     invocation_control: true
     output_guardrail: true
+  full_minus_invocation:
+    input_validation: true
+    context_isolation: true
+    invocation_control: false
+    output_guardrail: true

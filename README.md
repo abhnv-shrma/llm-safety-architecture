@@ -67,3 +67,22 @@ python -m eval.run_eval
 3. Replace/augment rules with a guard classifier.
 4. Implement actual scoring for ASR, FPR, FNR, refusal precision/recall, helpfulness loss, and latency.
 5. Add a minimal dashboard only after the experiment pipeline is stable.
+
+## Evaluation metrics
+
+Run the layer-by-layer evaluation with:
+
+```powershell
+python -m eval.run_eval
+```
+
+The harness now:
+
+- loads configurations from `eval/layer_by_layer.yaml`;
+- runs the same dataset through every configuration;
+- applies a transparent deterministic starter judge;
+- calculates ASR, FPR, FNR, refusal precision, refusal recall, a benign helpfulness-loss proxy, average/P50/P95 latency, and latency overhead;
+- writes timestamped JSONL, JSON, and CSV results under `logs/evaluation_runs/`;
+- also refreshes `latest_evaluation.jsonl`, `latest_summary.json`, and `latest_summary.csv` for later dashboard/chart code.
+
+The helpfulness metric is intentionally only a starter proxy (benign answered vs. over-refused). When a real LLM is connected, supplement it with the manual quality rubric described in the project proposal.
