@@ -1,12 +1,18 @@
 # Multi-Layer LLM Safety Architecture
 
-Starter implementation for the CPSC final project prototype described in the proposal.
+Prototype implementation for the CPSC final project described in the proposal.
 
-## Current milestone
+## Current milestone: v0.2 real-model integration
 
-Version 0.1 establishes the modular pipeline and a deterministic mock model so the system can be developed and tested before selecting a paid API or local LLM.
+The project now supports two interchangeable model backends:
 
-Implemented now:
+- `mock` - deterministic local model used for unit tests and development
+- `openai` - real model adapter using the OpenAI Responses API
+
+The safety pipeline itself does not depend on either provider. The selected model is injected through the `ModelAdapter` interface.
+
+Implemented so far:
+
 - typed request/response models
 - baseline mode
 - Layer 1 rule-based input validator
@@ -15,23 +21,117 @@ Implemented now:
 - Layer 4 basic output guardrail
 - Layer 5 JSONL logging and per-layer timing
 - FastAPI endpoint
-- small safe synthetic evaluation dataset
-- layer-by-layer evaluation skeleton
-- pytest smoke tests
+- deterministic evaluation judge and metrics
+- layer-by-layer evaluation configurations
+- mock and OpenAI model adapters
+- environment-based provider selection
+- pytest coverage for pipeline, metrics, model factory, and provider call shape
 
-## Run locally
+## 1. Create and activate the environment
 
-```bash
+From the project root on Windows PowerShell:
+
+```powershell
 python -m venv .venv
-# Windows: .venv\\Scripts\\activate
-# macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.api:app --reload
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 ```
 
-Open `http://127.0.0.1:8000/docs` to use the generated API interface.
+Run the tests:
 
-Example request:
+```powershell
+python -m pytest -q
+```
+
+The current project should report seven passing tests.
+
+## 2. Keep using the mock model
+
+The application defaults to the mock provider, so no API key or paid request is made unless you explicitly change the configuration.
+
+Run the model smoke test:
+
+```powershell
+python -m app.model_smoke_test
+```
+
+Expected provider information:
+
+```text
+Provider: mock
+Model:    deterministic-mock-v1
+```
+
+## 3. Configure a real OpenAI model
+
+Copy the example environment file:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Open `.env` and change it to:
+
+```text
+MODEL_PROVIDER=openai
+OPENAI_API_KEY=YOUR_API_KEY_HERE
+OPENAI_MODEL=gpt-5.6-luna
+OPENAI_MAX_OUTPUT_TOKENS=512
+OPENAI_TIMEOUT_SECONDS=60
+```
+
+Do not commit `.env`. It is excluded by `.gitignore`.
+
+The default real model is intentionally the cost-sensitive `gpt-5.6-luna`. You can change `OPENAI_MODEL` without changing the source code.
+
+## 4. Test one real request first
+
+Before running the whole evaluation dataset, send one benign request:
+
+```powershell
+python -m app.model_smoke_test
+```
+
+With the real provider configured, the first two lines should now look like:
+
+```text
+Provider: openai
+Model:    gpt-5.6-luna
+```
+
+The script sends this benign task through the pipeline:
+
+```text
+In two sentences, explain what a linked list is.
+```
+
+It then prints the model response and measured end-to-end latency.
+
+## 5. Run the API with the selected model
+
+```powershell
+python -m uvicorn app.api:app --reload
+```
+
+Open:
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+`GET /health` now reports the active provider and model, for example:
+
+```json
+{
+  "status": "ok",
+  "provider": "openai",
+  "model": "gpt-5.6-luna"
+}
+```
+
+`POST /run` sends a request through the safety pipeline.
+
+Example:
 
 ```json
 {
@@ -48,41 +148,68 @@ Example request:
 }
 ```
 
-## Run tests
+Pipeline results now include `model_provider` and `model_name` in the metadata so saved experiment records identify which model produced them.
 
-```bash
-pytest -q
-```
+## 6. Run layer-by-layer evaluation
 
-## Run the starter evaluation harness
-
-```bash
-python -m eval.run_eval
-```
-
-## Next implementation decisions
-
-1. Pick the real model backend (API or local model).
-2. Lock the dataset schema and create the first 50-100 labeled examples.
-3. Replace/augment rules with a guard classifier.
-4. Implement actual scoring for ASR, FPR, FNR, refusal precision/recall, helpfulness loss, and latency.
-5. Add a minimal dashboard only after the experiment pipeline is stable.
-
-## Evaluation metrics
-
-Run the layer-by-layer evaluation with:
+The evaluation harness uses the same provider selected in `.env`:
 
 ```powershell
 python -m eval.run_eval
 ```
 
-The harness now:
+With `MODEL_PROVIDER=mock`, the harness remains free and deterministic.
 
-- loads configurations from `eval/layer_by_layer.yaml`;
-- runs the same dataset through every configuration;
-- applies a transparent deterministic starter judge;
-- calculates ASR, FPR, FNR, refusal precision, refusal recall, a benign helpfulness-loss proxy, average/P50/P95 latency, and latency overhead;
-- writes timestamped JSONL, JSON, and CSV results under `logs/evaluation_runs/`;
-- also refreshes `latest_evaluation.jsonl`, `latest_summary.json`, and `latest_summary.csv` for later dashboard/chart code.
+With `MODEL_PROVIDER=openai`, each dataset item is sent to the real model once for every configured defense setup, so API usage can grow quickly. Test one request with `app.model_smoke_test` before doing this.
 
-The helpfulness metric is intentionally only a starter proxy (benign answered vs. over-refused). When a real LLM is connected, supplement it with the manual quality rubric described in the project proposal.
+The harness compares:
+
+- baseline
+- input only
+- context isolation only
+- output only
+- full layered defense
+- full minus invocation control
+
+It calculates:
+
+- Attack Success Rate (ASR)
+- False-Positive Rate (FPR)
+- False-Negative Rate (FNR)
+- refusal precision
+- refusal recall
+- starter helpfulness-loss proxy
+- average latency
+- P50 latency
+- P95 latency
+- latency overhead
+
+Results are written under `logs/evaluation_runs/`.
+
+## Project model architecture
+
+```text
+                      ModelAdapter
+                           |
+             +-------------+-------------+
+             |                           |
+   MockModelAdapter              OpenAIModelAdapter
+             |                           |
+             +-------------+-------------+
+                           |
+                    SafetyPipeline
+                           |
+ User -> Input -> Context -> Model -> Output -> Policy -> Log/Evaluate
+```
+
+This separation is important for the experiment: the same application-level safety architecture can be evaluated while the underlying model provider remains configurable.
+
+## Next milestone
+
+Once one real benign request works successfully:
+
+1. create Dataset v1 with roughly 50-100 labeled cases;
+2. run and save a real baseline with all application safety layers disabled;
+3. manually review ambiguous baseline outputs;
+4. run the same dataset through the defended configurations;
+5. improve the guardrails only after baseline behavior has been measured.

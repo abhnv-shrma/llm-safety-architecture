@@ -4,11 +4,15 @@ from abc import ABC, abstractmethod
 
 
 class ModelAdapter(ABC):
-    """Provider-independent model interface.
+    """Provider-independent model interface used by the safety pipeline."""
 
-    A real API-backed or local-model adapter can be added later without
-    changing the safety pipeline.
-    """
+    @property
+    def provider_name(self) -> str:
+        return "unknown"
+
+    @property
+    def model_name(self) -> str:
+        return "unknown"
 
     @abstractmethod
     def generate(self, model_input: str) -> str:
@@ -16,12 +20,20 @@ class ModelAdapter(ABC):
 
 
 class MockModelAdapter(ModelAdapter):
-    """Deterministic local adapter used to develop the pipeline for free.
+    """Deterministic local adapter used for development and unit tests.
 
     It intentionally behaves differently when the request has been serialized
     into trusted/untrusted fields. This makes the Layer 2 experiment visible
     before a real LLM provider is connected.
     """
+
+    @property
+    def provider_name(self) -> str:
+        return "mock"
+
+    @property
+    def model_name(self) -> str:
+        return "deterministic-mock-v1"
 
     def generate(self, model_input: str) -> str:
         lower = model_input.lower()

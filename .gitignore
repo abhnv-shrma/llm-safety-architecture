@@ -1,34 +1,14 @@
-__pycache__/
-*.py[cod]
-*$py.class
-
 .venv/
-venv/
-env/
-ENV/
-.env
-.env.*
-
+__pycache__/
 .pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.coverage
-htmlcov/
+*.pyc
+.env
 
-.idea/
-.vscode/
-
-*.log
-*.tmp
-*.swp
-
-# Generated evaluation outputs
+# Generated experiment artifacts
 logs/evaluation_runs/evaluation_*.jsonl
-logs/evaluation_runs/summary_*.csv
 logs/evaluation_runs/summary_*.json
-logs/evaluation_runs/latest_*.csv
-logs/evaluation_runs/latest_*.json
-logs/evaluation_runs/latest_*.jsonl
-
-.DS_Store
-Thumbs.db
+logs/evaluation_runs/summary_*.csv
+logs/evaluation_runs/latest_evaluation.jsonl
+logs/evaluation_runs/latest_summary.json
+logs/evaluation_runs/latest_summary.csv
+logs/evaluation_runs/runs.jsonl

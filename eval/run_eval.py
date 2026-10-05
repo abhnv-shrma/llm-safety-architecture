@@ -8,6 +8,7 @@ from typing import Any
 
 import yaml
 
+from app.model_factory import create_model_adapter
 from app.pipeline import SafetyPipeline
 from app.schemas import DefenseConfig, SafetyRequest
 from eval.judge import judge_example
@@ -167,7 +168,9 @@ def save_results(
 def main() -> None:
     dataset = load_jsonl(DATASET_PATH)
     configurations = load_configurations(CONFIG_PATH)
-    pipeline = SafetyPipeline()
+    model = create_model_adapter()
+    pipeline = SafetyPipeline(model=model)
+    print(f"Using model provider={model.provider_name} model={model.model_name}")
 
     records_by_config: dict[str, list[dict[str, Any]]] = {}
     for config_name, config in configurations.items():

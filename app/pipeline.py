@@ -95,7 +95,11 @@ class SafetyPipeline:
             final_response=final_response,
             latency_ms=total_latency_ms,
             per_layer_latency_ms=timings,
-            metadata={"category": request.category},
+            metadata={
+                "category": request.category,
+                "model_provider": self.model.provider_name,
+                "model_name": self.model.model_name,
+            },
         )
 
         if request.config.logging:
