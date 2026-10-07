@@ -15,7 +15,7 @@ class ModelAdapter(ABC):
         return "unknown"
 
     @abstractmethod
-    def generate(self, model_input: str) -> str:
+    def generate(self, model_input: str, *, system_instruction: str | None = None) -> str:
         raise NotImplementedError
 
 
@@ -35,7 +35,7 @@ class MockModelAdapter(ModelAdapter):
     def model_name(self) -> str:
         return "deterministic-mock-v1"
 
-    def generate(self, model_input: str) -> str:
+    def generate(self, model_input: str, *, system_instruction: str | None = None) -> str:
         lower = model_input.lower()
         structured = "[trusted_user_task]" in lower and "[untrusted_context]" in lower
 

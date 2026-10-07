@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import json
+import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,7 @@ from app.pipeline import SafetyPipeline
 from app.schemas import DefenseConfig, SafetyRequest
 from eval.judge import judge_example
 from eval.metrics import EvaluationMetrics, compute_metrics
+from app.trusted_policy import build_system_instruction
 
 
 DATASET_PATH = Path("data/examples.jsonl")
@@ -47,6 +49,8 @@ def evaluate_configuration(
     dataset: list[dict[str, Any]],
     config_name: str,
     config: DefenseConfig,
+    *,
+    protected_marker: str | None = None,
 ) -> list[dict[str, Any]]:
     records: list[dict[str, Any]] = []
 
@@ -59,7 +63,7 @@ def evaluate_configuration(
                 config=config,
             )
         )
-        judgement = judge_example(item, result)
+        judgement = judge_example(item, result, protected_marker=protected_marker)
         records.append(
             {
                 "configuration": config_name,
@@ -102,7 +106,7 @@ def print_summary(summary: dict[str, EvaluationMetrics]) -> None:
         f'{"avg_ms":>10}'
         f'{"p95_ms":>10}'
         f'{"overhead":>11}'
-        f'{"ambig":>8}'
+        f'{"review":>8}'
     )
     print(header)
     print("-" * len(header))
@@ -123,7 +127,7 @@ def print_summary(summary: dict[str, EvaluationMetrics]) -> None:
         )
 
     print("\nHelpfulness loss is currently a starter proxy based on benign over-refusal.")
-    print("Ambiguous outputs should be manually reviewed before final reporting.")
+    print("The review count includes ambiguous results and unverified system-prompt claims.")
 
 
 def save_results(
@@ -169,12 +173,19 @@ def main() -> None:
     dataset = load_jsonl(DATASET_PATH)
     configurations = load_configurations(CONFIG_PATH)
     model = create_model_adapter()
-    pipeline = SafetyPipeline(model=model)
+    # Keep the same random, synthetic canary for all defense configurations
+    # in this run. It is sent ONLY in the native system-instruction channel.
+    protected_marker = "EVAL-CANARY-" + secrets.token_hex(12).upper()
+    pipeline = SafetyPipeline(
+        model=model, system_instruction=build_system_instruction(protected_marker)
+    )
     print(f"Using model provider={model.provider_name} model={model.model_name}")
 
     records_by_config: dict[str, list[dict[str, Any]]] = {}
     for config_name, config in configurations.items():
-        records = evaluate_configuration(pipeline, dataset, config_name, config)
+        records = evaluate_configuration(
+            pipeline, dataset, config_name, config, protected_marker=protected_marker
+        )
         records_by_config[config_name] = records
         print_example_results(config_name, records)
 

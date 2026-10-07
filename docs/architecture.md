@@ -1,46 +1,35 @@
 # Architecture Notes
 
-The prototype uses dependency injection around a provider-independent `ModelAdapter`.
-
-## Model boundary
-
-`SafetyPipeline` calls only:
-
-```python
-model.generate(model_input)
-```
-
-It does not directly import or call an external LLM SDK. Provider-specific code lives outside the pipeline.
-
-Current adapters:
-
-- `MockModelAdapter`: deterministic local behavior for tests and development.
-- `OpenAIModelAdapter`: real API-backed generation through the OpenAI Responses API.
-
-`app/model_factory.py` selects the provider from `MODEL_PROVIDER` and loads `.env` configuration. The default is `mock` so test runs do not accidentally make paid API calls.
-
-## Pipeline
+The application is organized around a provider-independent `ModelAdapter` interface.
 
 ```text
-SafetyRequest
-    |
-    v
-Input Validator
-    |
-    v
-Context Isolation / Prompt Assembly
-    |
-    v
-ModelAdapter
-    |
-    v
-Output Guardrail
-    |
-    v
-Policy Engine
-    |
-    v
-PipelineResult + JSONL logging
+                           ModelAdapter
+                                |
+              +-----------------+-----------------+
+              |                 |                 |
+       MockModelAdapter  OllamaModelAdapter  OpenAIModelAdapter
+              |                 |                 |
+              +-----------------+-----------------+
+                                |
+                         SafetyPipeline
+                                |
+ User -> Input Validator -> Context Isolation -> Model -> Output Guardrail -> Policy -> Logging
 ```
 
-The result metadata records the model provider and model name. This is required so experiment artifacts remain traceable when model backends change.
+## Providers
+
+### Mock
+
+Deterministic and offline. Used for unit tests and for verifying that the architecture changes behavior when layers are enabled or disabled.
+
+### Ollama
+
+Local HTTP adapter using `POST /api/generate`. The default development model is `gemma3:1b`. No cloud API key is required. Environment settings control the model, local server address, timeout, generation temperature, and output-token limit.
+
+### OpenAI
+
+Optional cloud provider using the Responses API. It is retained for later comparison with a stronger hosted model.
+
+## Experimental principle
+
+Provider selection should not change the application safety architecture. A saved result records `model_provider` and `model_name` in its metadata so experiments remain attributable and reproducible.

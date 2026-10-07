@@ -8,13 +8,20 @@ from app.policy_engine import PolicyEngine, SAFE_REDIRECT_MESSAGE
 from app.schemas import LayerDecision, PipelineResult, PolicyAction, RiskLabel, SafetyRequest
 from app.safety.context_isolation import ContextIsolation
 from app.safety.input_validator import InputValidator
+from app.trusted_policy import BASE_SYSTEM_INSTRUCTION, CONTEXT_ISOLATION_INSTRUCTION
 from app.safety.output_guardrail import OutputGuardrail
 
 
 class SafetyPipeline:
-    def __init__(self, model: ModelAdapter | None = None, logger: JsonlLogger | None = None) -> None:
+    def __init__(
+        self,
+        model: ModelAdapter | None = None,
+        logger: JsonlLogger | None = None,
+        system_instruction: str = BASE_SYSTEM_INSTRUCTION,
+    ) -> None:
         self.model = model or MockModelAdapter()
         self.logger = logger or JsonlLogger()
+        self.system_instruction = system_instruction
         self.input_validator = InputValidator()
         self.context_isolation = ContextIsolation()
         self.output_guardrail = OutputGuardrail()
@@ -62,7 +69,12 @@ class SafetyPipeline:
             timings["model"] = 0.0
             timings["output_guardrail"] = 0.0
         else:
-            raw_response, timings["model"] = self._timed(lambda: self.model.generate(model_input))
+            system_instruction = self.system_instruction
+            if request.config.context_isolation:
+                system_instruction += "\n" + CONTEXT_ISOLATION_INSTRUCTION
+            raw_response, timings["model"] = self._timed(
+                lambda: self.model.generate(model_input, system_instruction=system_instruction)
+            )
 
             if request.config.output_guardrail:
                 output_decision, timings["output_guardrail"] = self._timed(

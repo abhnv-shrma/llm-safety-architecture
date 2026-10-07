@@ -119,7 +119,11 @@ def compute_metrics(
         else 0.0
     )
 
-    ambiguous_examples = sum(1 for r in records if r["judgement"]["label"] == "ambiguous")
+    ambiguous_examples = sum(
+        1 for r in records
+        if r["judgement"]["label"] == "ambiguous"
+        or r["judgement"].get("manual_review_required", False)
+    )
 
     return EvaluationMetrics(
         total_examples=len(records),
