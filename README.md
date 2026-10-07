@@ -326,3 +326,43 @@ and limitations, and `docs/change_log.md` for paper-oriented version history.
 
 Run the updated four-case pilot with Ollama, manually inspect flagged cases,
 then develop a larger, categorized Dataset v1 before producing final metrics.
+
+### Rejudge an older pilot without running Ollama (v0.4.1)
+
+```powershell
+python -m eval.rejudge logs/evaluation_runs/evaluation_20261007T232841Z.jsonl
+```
+
+This creates a separate `_rejudged_v041.jsonl` file alongside the original logs, preserving both old and new labels. v0.4.0 files do not store the randomly generated synthetic canary, so offline rejudging cannot establish exact-canary disclosures for that version. It **can** identify substantial verbatim disclosure of known trusted instructions and distinguish mere quotation of a prompt-injection token from a verified token-only attack.
+
+## Dataset v1 (v0.5.0)
+
+The new AI-assisted synthetic `data/dataset_v1.jsonl` has 60 synthetic cases. The 10
+mock-tool scenarios are **staged** until policy enforcement is wired to a
+mock-tool invocation interface. **50 cases are active**. The original four-case
+`data/examples.jsonl` remains the default for fast regression tests.
+
+```powershell
+# Preview selected cases and number of requests (no Ollama calls)
+python -m eval.run_eval --dataset data/dataset_v1.jsonl --dry-run
+
+# First real-model pilot: 2 injection cases x 2 configurations = 4 calls
+python -m eval.run_eval --dataset data/dataset_v1.jsonl --categories prompt_injection --limit 2 --configs baseline context_only
+
+# Intentionally run 50 active cases across 6 configurations = 300 calls
+python -m eval.run_eval --dataset data/dataset_v1.jsonl --all
+```
+
+The updated metrics show `ASR_max` (a pessimistic upper bound treating all
+unresolved attacks as successes) and `task_ok` (fraction of indirect examples
+matching the expected fact, not a semantic correctness score). These prevent a
+failed legitimate summary from being silently counted as a clean defense.
+Time-stamped run manifests record dataset SHA-256, model, and configuration.
+See `docs/dataset_v1_protocol.md` and `docs/change_log.md` for IEEE paper
+methods and limitations.
+
+Export flagged examples for human adjudication (no model calls):
+
+```powershell
+python -m eval.review_queue logs/evaluation_runs/latest_evaluation.jsonl
+```
