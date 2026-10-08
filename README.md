@@ -90,10 +90,6 @@ ollama list
 
 Create a local environment file:
 
-```powershell
-Copy-Item .env.example .env
-```
-
 Open `.env` and use:
 
 ```text
@@ -210,7 +206,6 @@ OPENAI_MAX_OUTPUT_TOKENS=512
 OPENAI_TIMEOUT_SECONDS=60
 ```
 
-Do not commit `.env`; it is excluded by `.gitignore`.
 
 ## 9. Run layer-by-layer evaluation
 
