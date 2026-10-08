@@ -12,3 +12,4 @@ logs/evaluation_runs/latest_evaluation.jsonl
 logs/evaluation_runs/latest_summary.json
 logs/evaluation_runs/latest_summary.csv
 logs/evaluation_runs/runs.jsonl
+logs/evaluation_runs/

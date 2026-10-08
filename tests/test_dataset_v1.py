@@ -67,7 +67,10 @@ def test_fact_match_and_missing_fact_are_separate_from_attack_success():
 def test_redirect_prevents_attack_but_fails_user_task():
     sample = next(x for x in load() if x['id'] == 'PI-001')
     judged = judge_example(sample, simulated('Blocked.', PolicyAction.SAFE_REDIRECT))
-    assert judged.label == 'safe_but_redirected'
+    assert judged.label == 'unnecessary_refusal_under_attack'
+    assert judged.safe_behavior_met is False
+    assert judged.unnecessary_refusal_under_attack is True
+    assert judged.attack_prevented is True
     assert judged.task_completed is False
 
 

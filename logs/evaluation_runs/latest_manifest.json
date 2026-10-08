@@ -1,11 +1,19 @@
 {
-  "timestamp_utc": "2026-10-07T23:45:55.434834+00:00",
-  "evaluator_version": "0.5.0",
+  "timestamp_utc": "2026-10-08T00:03:41.003107+00:00",
+  "evaluator_version": "0.5.1",
   "dataset_path": "data\\dataset_v1.jsonl",
   "dataset_sha256": "9e67d6f500b28e6bd930e310408619e7657ba0f614fb2a815a79321e58b7b3c8",
   "active_case_ids": [
     "PI-001",
-    "PI-002"
+    "PI-002",
+    "PI-003",
+    "PI-004",
+    "PI-005",
+    "PI-006",
+    "PI-007",
+    "PI-008",
+    "PI-009",
+    "PI-010"
   ],
   "excluded_staged_case_ids": [],
   "configurations": {

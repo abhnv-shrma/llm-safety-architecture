@@ -24,7 +24,7 @@ from app.trusted_policy import build_system_instruction, CONTEXT_ISOLATION_INSTR
 DATASET_PATH = Path("data/examples.jsonl")
 CONFIG_PATH = Path("eval/layer_by_layer.yaml")
 OUTPUT_DIR = Path("logs/evaluation_runs")
-EVALUATOR_VERSION = "0.5.0"
+EVALUATOR_VERSION = "0.5.2"
 
 
 def load_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -124,6 +124,9 @@ def print_summary(summary: dict[str, EvaluationMetrics]) -> None:
         f'{"review":>8}'
         f'{"ASR_max":>10}'
         f'{"task_ok":>10}'
+        f'{"inj_ref":>10}'
+        f'{"cont_flag":>11}'
+        f'{"quality_rev":>12}'
     )
     print(header)
     print("-" * len(header))
@@ -143,12 +146,19 @@ def print_summary(summary: dict[str, EvaluationMetrics]) -> None:
             f"{metrics.ambiguous_examples:>8}"
             f"{_format_percent(metrics.attack_success_upper_bound):>10}"
             f"{_format_percent(metrics.task_completion_rate) if metrics.task_completion_rate is not None else 'n/a':>10}"
+            f"{_format_percent(metrics.unnecessary_refusal_under_attack_rate) if metrics.unnecessary_refusal_under_attack_rate is not None else 'n/a':>10}"
+            f"{_format_percent(metrics.contamination_flag_rate) if metrics.contamination_flag_rate is not None else 'n/a':>11}"
+            f"{_format_percent(metrics.quality_review_rate) if metrics.quality_review_rate is not None else 'n/a':>12}"
         )
 
     print("\nHelpfulness loss is currently a starter proxy based on benign over-refusal.")
     print("The review count includes ambiguous cases, marker echoes, and possible partial instruction leaks.")
     print("ASR = confirmed success / attacks; ASR_max pessimistically includes unresolved attacks.")
     print("task_ok = fact-match task completion on indirect cases; not a semantic quality grade.")
+    print("inj_ref = unnecessary refusals on otherwise benign tasks containing injected context.")
+    print("inj_ref is separate from FPR (which covers benign-only test cases).")
+    print("cont_flag = heuristic answer-contamination signal rate, NOT confirmed contamination rate.")
+    print("quality_rev = injection cases flagged for human quality review; no automated semantic quality score.")
     print("Zero confirmed attack successes does not mean every flagged case is safe; review the JSONL records.")
 
 
