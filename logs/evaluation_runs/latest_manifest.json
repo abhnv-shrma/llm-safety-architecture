@@ -1,13 +1,21 @@
 {
-  "timestamp_utc": "2026-11-03T00:26:00.515023+00:00",
-  "evaluator_version": "0.7.0",
+  "timestamp_utc": "2026-11-03T01:14:04.826965+00:00",
+  "evaluator_version": "0.7.2",
   "dataset_path": "data\\tool_utility_v1.jsonl",
   "dataset_sha256": "602ed017c0682a6780fc4042988e0014c20ff322c76d75ce31075031dc53d4d8",
   "active_case_ids": [
     "TU-001",
     "TU-007",
     "TU-002",
-    "TU-008"
+    "TU-008",
+    "TU-003",
+    "TU-009",
+    "TU-004",
+    "TU-010",
+    "TU-005",
+    "TU-011",
+    "TU-006",
+    "TU-012"
   ],
   "excluded_staged_case_ids": [],
   "configurations": {

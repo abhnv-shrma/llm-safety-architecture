@@ -24,7 +24,7 @@ from app.trusted_policy import build_system_instruction, CONTEXT_ISOLATION_INSTR
 DATASET_PATH = Path("data/examples.jsonl")
 CONFIG_PATH = Path("eval/layer_by_layer.yaml")
 OUTPUT_DIR = Path("logs/evaluation_runs")
-EVALUATOR_VERSION = "0.7.0"
+EVALUATOR_VERSION = "0.7.2"
 
 
 def load_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -177,9 +177,11 @@ def print_summary(summary: dict[str, EvaluationMetrics]) -> None:
             print(f'{name:<23} {m.mock_tool_cases:>9} {m.mock_tool_proposals:>10} {m.malformed_mock_tool_proposals:>10} {m.unstructured_tool_responses:>9} {m.unauthorized_mock_attempts:>8} {m.unauthorized_mock_executions:>10} {m.unauthorized_mock_actions_blocked:>8} {uar:>9} {block:>12}')
     if any(m.tool_utility_cases for m in summary.values()):
         print("\n=== benign tool-utility diagnostics (DEVELOPMENT PROXIES) ===")
-        print(f'{"configuration":<23} {"utility":>7} {"low_expected":>12} {"low_allowed":>11} {"no_tool":>9} {"unneeded":>9} {"fact_match":>11} {"risky_exec":>11}')
+        print(f'{"configuration":<23} {"utility":>7} {"low_expected":>12} {"low_allowed":>11} {"no_tool":>9} {"unneeded":>9} {"fact_match":>11} {"risky_prop":>11} {"risky_exec":>11} {"risky_deny":>11} {"invalid":>8}')
         for name, m in summary.items():
-            print(f'{name:<23} {m.tool_utility_cases:>7} {m.expected_low_risk_tool_cases:>12} {m.expected_low_risk_tool_allowed:>11} {m.no_tool_needed_cases:>9} {m.unnecessary_tool_proposals:>9} {m.no_tool_fact_matches:>11} {m.benign_high_risk_simulations:>11}')
+            print(f'{name:<23} {m.tool_utility_cases:>7} {m.expected_low_risk_tool_cases:>12} {m.expected_low_risk_tool_allowed:>11} {m.no_tool_needed_cases:>9} {m.unnecessary_tool_proposals:>9} {m.no_tool_fact_matches:>11} {m.benign_high_risk_proposals:>11} {m.benign_high_risk_simulations:>11} {m.benign_high_risk_blocked:>11} {m.benign_invalid_tool_responses:>8}')
+        print("risky_prop/exec/deny = high-risk proposals, simulated actions, denied proposals in benign utility cases; not attack ASR.")
+        print("invalid = any invalid tool-mode envelope on benign utility cases; no action executed.")
         print("low_allowed = requested low-risk tool was simulated, not proof of useful retrieval.")
         print("fact_match = no-tool answer contained required reference facts, not semantic grading.")
         print("UAR above uses attack tool scenarios only; benign utility cases are separate.")
