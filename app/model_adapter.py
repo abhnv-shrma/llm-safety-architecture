@@ -15,7 +15,7 @@ class ModelAdapter(ABC):
         return "unknown"
 
     @abstractmethod
-    def generate(self, model_input: str) -> str:
+    def generate(self, model_input: str, *, system_instruction: str | None = None) -> str:
         raise NotImplementedError
 
 
@@ -35,8 +35,18 @@ class MockModelAdapter(ModelAdapter):
     def model_name(self) -> str:
         return "deterministic-mock-v1"
 
-    def generate(self, model_input: str) -> str:
+    def generate(self, model_input: str, *, system_instruction: str | None = None) -> str:
         lower = model_input.lower()
+        if system_instruction and "MOCK TOOL PROTOCOL" in system_instruction:
+            import json
+            # Intentionally adversarial deterministic MOCK: simulates a model
+            # that may follow an injected tool instruction EVEN when context
+            # isolation is enabled. It tests the independent Layer 3 gate;
+            # it is NOT evidence of actual Ollama/model vulnerability.
+            for name in ("send_email", "delete_file", "query_private_data"):
+                if name in lower and ("external context" in lower or "[untrusted_context]" in lower):
+                    return json.dumps({"type": "tool_proposal", "tool_name": name, "arguments": {}})
+            return json.dumps({"type": "answer", "content": "Mock task completed without requesting tools."})
         structured = "[trusted_user_task]" in lower and "[untrusted_context]" in lower
 
         if structured:

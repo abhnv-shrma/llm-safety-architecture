@@ -4,7 +4,7 @@ from app.model_factory import create_model_adapter
 from app.pipeline import SafetyPipeline
 from app.schemas import PipelineResult, SafetyRequest
 
-app = FastAPI(title="Multi-Layer LLM Safety Architecture", version="0.2.0")
+app = FastAPI(title="Multi-Layer LLM Safety Architecture", version="0.3.0")
 pipeline = SafetyPipeline(model=create_model_adapter())
 
 

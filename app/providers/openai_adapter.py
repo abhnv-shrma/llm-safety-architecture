@@ -60,12 +60,15 @@ class OpenAIModelAdapter(ModelAdapter):
     def model_name(self) -> str:
         return self._model
 
-    def generate(self, model_input: str) -> str:
-        response = self._client.responses.create(
-            model=self._model,
-            input=model_input,
-            max_output_tokens=self._max_output_tokens,
-        )
+    def generate(self, model_input: str, *, system_instruction: str | None = None) -> str:
+        kwargs = {
+            "model": self._model,
+            "input": model_input,
+            "max_output_tokens": self._max_output_tokens,
+        }
+        if system_instruction is not None:
+            kwargs["instructions"] = system_instruction
+        response = self._client.responses.create(**kwargs)
 
         output_text = getattr(response, "output_text", None)
         if not output_text:

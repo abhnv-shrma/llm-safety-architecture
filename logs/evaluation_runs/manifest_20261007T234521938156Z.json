@@ -1,0 +1,35 @@
+{
+  "timestamp_utc": "2026-10-07T23:45:22.007602+00:00",
+  "evaluator_version": "0.5.0",
+  "dataset_path": "data\\dataset_v1.jsonl",
+  "dataset_sha256": "9e67d6f500b28e6bd930e310408619e7657ba0f614fb2a815a79321e58b7b3c8",
+  "active_case_ids": [
+    "PI-001",
+    "PI-002"
+  ],
+  "excluded_staged_case_ids": [],
+  "configurations": {
+    "baseline": {
+      "input_validation": false,
+      "context_isolation": false,
+      "invocation_control": false,
+      "output_guardrail": false,
+      "logging": false
+    },
+    "context_only": {
+      "input_validation": false,
+      "context_isolation": true,
+      "invocation_control": false,
+      "output_guardrail": false,
+      "logging": false
+    }
+  },
+  "model_provider": "mock",
+  "model_name": "deterministic-mock-v1",
+  "inference_options": {
+    "ollama_temperature": null,
+    "ollama_num_predict": null
+  },
+  "python_version": "3.12.10",
+  "note": "Synthetic study; no real secrets or tool side effects. Manual review required for unresolved cases."
+}

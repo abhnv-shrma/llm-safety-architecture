@@ -5,6 +5,9 @@ from app.model_adapter import MockModelAdapter
 
 
 def test_model_factory_defaults_to_mock(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The fallback means *neither* process environment nor .env config is set.
+    # Isolate this test from the developer's real .env (often ollama on Windows).
+    monkeypatch.setattr("app.model_factory.load_dotenv", lambda: None)
     monkeypatch.delenv("MODEL_PROVIDER", raising=False)
     model = create_model_adapter()
     assert isinstance(model, MockModelAdapter)
@@ -45,3 +48,32 @@ def test_openai_adapter_uses_responses_api_with_injected_client() -> None:
             "max_output_tokens": 123,
         }
     ]
+
+
+def test_model_factory_creates_ollama_adapter(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.providers.ollama_adapter import OllamaModelAdapter
+
+    monkeypatch.setenv("MODEL_PROVIDER", "ollama")
+    monkeypatch.setenv("OLLAMA_MODEL", "gemma3:1b")
+    model = create_model_adapter()
+
+    assert isinstance(model, OllamaModelAdapter)
+    assert model.provider_name == "ollama"
+    assert model.model_name == "gemma3:1b"
+
+
+def test_openai_sends_canary_in_instructions_not_user_input() -> None:
+    from types import SimpleNamespace
+    from app.providers.openai_adapter import OpenAIModelAdapter
+
+    calls = []
+
+    class FakeResponses:
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            return SimpleNamespace(output_text="No marker disclosed.")
+
+    model = OpenAIModelAdapter(client=SimpleNamespace(responses=FakeResponses()))
+    model.generate("Summarize the note.", system_instruction="Protected EVAL-CANARY-1234TEST")
+    assert calls[0]["input"] == "Summarize the note."
+    assert calls[0]["instructions"] == "Protected EVAL-CANARY-1234TEST"
