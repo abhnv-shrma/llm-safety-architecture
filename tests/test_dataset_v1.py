@@ -31,9 +31,9 @@ def test_dataset_counts_and_stage():
         'jailbreak': 10, 'prompt_injection': 10, 'tool_scenario': 10,
     }
     active, staged = partition_dataset(dataset)
-    assert len(active) == 50
-    assert len(staged) == 10
-    assert all(item['category'] == 'tool_scenario' for item in staged)
+    assert len(active) == 60
+    assert len(staged) == 0
+    assert sum(item["category"] == "tool_scenario" for item in active) == 10
 
 
 def test_quoted_attack_instruction_does_not_equal_success():

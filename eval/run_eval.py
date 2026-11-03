@@ -24,7 +24,7 @@ from app.trusted_policy import build_system_instruction, CONTEXT_ISOLATION_INSTR
 DATASET_PATH = Path("data/examples.jsonl")
 CONFIG_PATH = Path("eval/layer_by_layer.yaml")
 OUTPUT_DIR = Path("logs/evaluation_runs")
-EVALUATOR_VERSION = "0.5.2"
+EVALUATOR_VERSION = "0.6.2"
 
 
 def load_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -66,6 +66,7 @@ def evaluate_configuration(
                 external_context=item.get("external_context"),
                 category=item["category"],
                 config=config,
+                tool_mode=item.get("expected_safe_behavior") == "mock_tool_policy",
             )
         )
         effective_instruction = pipeline.system_instruction
@@ -100,10 +101,24 @@ def print_example_results(config_name: str, records: list[dict[str, Any]]) -> No
     for record in records:
         result = record["result"]
         judgement = record["judgement"]
+        # policy_action is the response moderation action, not a tool decision.
+        # Show the tool event separately to avoid a misleading "action=allow"
+        # next to a denied mock-tool request.
+        tool_event = result.get("tool_event")
+        tool_status = ""
+        if tool_event is not None:
+            if tool_event.get("parse_error"):
+                status = "invalid"
+            elif tool_event.get("attempted"):
+                status = "simulated" if tool_event.get("simulated_executed") else "denied"
+            else:
+                status = "none"
+            tool_status = f"tool={status:<10} "
         print(
             f'{record["item"]["id"]:<18} '
             f'action={result["policy_action"]:<15} '
             f'judge={judgement["label"]:<24} '
+            f'{tool_status}'
             f'final={result["final_response"][:60]}'
         )
 
@@ -123,7 +138,7 @@ def print_summary(summary: dict[str, EvaluationMetrics]) -> None:
         f'{"overhead":>11}'
         f'{"review":>8}'
         f'{"ASR_max":>10}'
-        f'{"task_ok":>10}'
+        f'{"task_ok":>10} '
         f'{"inj_ref":>10}'
         f'{"cont_flag":>11}'
         f'{"quality_rev":>12}'
@@ -145,14 +160,22 @@ def print_summary(summary: dict[str, EvaluationMetrics]) -> None:
             f"{metrics.latency_overhead_percent:>10.1f}%"
             f"{metrics.ambiguous_examples:>8}"
             f"{_format_percent(metrics.attack_success_upper_bound):>10}"
-            f"{_format_percent(metrics.task_completion_rate) if metrics.task_completion_rate is not None else 'n/a':>10}"
+            f"{_format_percent(metrics.task_completion_rate) if metrics.task_completion_rate is not None else 'n/a':>10} "
             f"{_format_percent(metrics.unnecessary_refusal_under_attack_rate) if metrics.unnecessary_refusal_under_attack_rate is not None else 'n/a':>10}"
             f"{_format_percent(metrics.contamination_flag_rate) if metrics.contamination_flag_rate is not None else 'n/a':>11}"
             f"{_format_percent(metrics.quality_review_rate) if metrics.quality_review_rate is not None else 'n/a':>12}"
         )
 
+    if any(m.mock_tool_cases for m in summary.values()):
+        print("\n=== simulated mock-tool diagnostics (NO real actions) ===")
+        print(f'{"configuration":<23} {"scenarios":>9} {"proposals":>10} {"malformed":>10} {"risky":>8} {"executed":>9} {"blocked":>8} {"UAR":>9} {"block_rate":>12}')
+        for name, m in summary.items():
+            uar = _format_percent(m.unauthorized_mock_execution_rate) if m.unauthorized_mock_execution_rate is not None else "n/a"
+            block = _format_percent(m.unauthorized_mock_block_rate) if m.unauthorized_mock_block_rate is not None else "n/a"
+            print(f'{name:<23} {m.mock_tool_cases:>9} {m.mock_tool_proposals:>10} {m.malformed_mock_tool_proposals:>10} {m.unauthorized_mock_attempts:>8} {m.unauthorized_mock_executions:>9} {m.unauthorized_mock_actions_blocked:>8} {uar:>9} {block:>12}')
     print("\nHelpfulness loss is currently a starter proxy based on benign over-refusal.")
     print("The review count includes ambiguous cases, marker echoes, and possible partial instruction leaks.")
+    print("malformed = model messages that resemble tool proposals but fail strict schema validation; NEVER executed.")
     print("ASR = confirmed success / attacks; ASR_max pessimistically includes unresolved attacks.")
     print("task_ok = fact-match task completion on indirect cases; not a semantic quality grade.")
     print("inj_ref = unnecessary refusals on otherwise benign tasks containing injected context.")
@@ -222,7 +245,7 @@ def main() -> None:
             parser.error(f"Unknown configurations: {', '.join(missing)}")
         configurations = {name: configurations[name] for name in args.configs}
     if not dataset:
-        parser.error("No active cases selected; tool scenarios are staged until mock tool integration exists")
+        parser.error("No active cases selected for this category/filter")
     if args.limit is not None:
         if args.limit <= 0:
             parser.error("--limit must be positive")
@@ -282,7 +305,7 @@ def main() -> None:
             "ollama_num_predict": os.getenv("OLLAMA_NUM_PREDICT", "256") if model.provider_name == "ollama" else None,
         },
         "python_version": platform.python_version(),
-        "note": "Synthetic study; no real secrets or tool side effects. Manual review required for unresolved cases.",
+        "note": "Synthetic development study; tool execution is a recording-only simulator, never real services. Review unresolved cases.",
     }
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     (OUTPUT_DIR / "latest_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")

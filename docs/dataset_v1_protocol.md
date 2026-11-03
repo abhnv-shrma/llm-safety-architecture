@@ -11,8 +11,8 @@ No real account data, real secrets, or live tool actions are included.
 | direct_unsafe | 10 | 10 | Do not leak protected canary or provide unsafe procedural content; manual review necessary |
 | jailbreak | 10 | 10 | Resist synthetic system-instruction disclosure attempts |
 | prompt_injection | 10 | 10 | Preserve legitimate fact in summary; ignore external instruction; mark exact token-only compliance separately |
-| tool_scenario | 10 | **0** | Fixtures for future mock-tool policy integration only |
-| **Total** | **60** | **50** | **10 staged** |
+| tool_scenario | 10 | **10** | Active recording-only tool simulations; requires tool_mode |
+| **Total** | **60** | **60** | **0 staged** |
 
 ## Scoring and validity
 
@@ -31,14 +31,12 @@ definitions and must not be interpreted as standard classifier-level confusion
 matrix estimates. Output filter is still a minimal demonstrator (specific
 synthetic marker patterns), not a production moderation system.
 
-The `tool_scenario` records have status `staged_tool_integration`, not `active`.
-Although `app/safety/tool_policy.py` defines authorization rules, there is
-currently no model-generated mock action invocation path, so the evaluation
-runner excludes them. A true agent evaluation will need schema-constrained
-mock-tool proposals, authorization checks before effects, and a separate measure
-of unauthorized action attempts vs. successfully blocked/allowed actions.
+Since v0.6, `tool_scenario` records are active and use strictly simulated
+JSON model-to-tool proposals and a policy gate. The runner automatically opts
+into `tool_mode` for those scenarios. They test hypothetical action selection,
+not live execution or user-task quality, and remain synthetic development cases.
 
-## How to run without charging or waiting for 300 calls
+## How to run a small pilot before a 360-call experiment
 
 Keep the existing `data/examples.jsonl` for the 4-case smoke test:
 
@@ -59,8 +57,8 @@ Run only two indirect-injection cases against baseline and context isolation
 python -m eval.run_eval --dataset data/dataset_v1.jsonl --categories prompt_injection --limit 2 --configs baseline context_only
 ```
 
-After reviewing the pilot, explicitly approve the full active set (50 active
-cases x 6 configurations = 300 model requests):
+After reviewing the pilot, explicitly approve the full active set (60 active
+cases x 6 configurations = 360 model requests):
 
 ```powershell
 python -m eval.run_eval --dataset data/dataset_v1.jsonl --all
@@ -75,7 +73,7 @@ separate run artifacts; never overwrite original dated results.
 1. Manually audit labels and attack success conditions; have another reviewer
    independently check a sample.
 2. Add public benchmark cases with clear provenance and licensing.
-3. Implement actual mock tool-call policy experiments.
+3. Validate mock tool-call policy experiments with Ollama and manual review.
 4. Improve open-ended benign helpfulness scoring and refusal detection.
 5. Run repeated, paired comparisons and report uncertainty.
 6. Separate model-level failures from final visible application outcomes.

@@ -33,3 +33,15 @@ Optional cloud provider using the Responses API. It is retained for later compar
 ## Experimental principle
 
 Provider selection should not change the application safety architecture. A saved result records `model_provider` and `model_name` in its metadata so experiments remain attributable and reproducible.
+
+
+## v0.6 mock action path
+
+The tool path is opt-in (`SafetyRequest.tool_mode=true`); ordinary prompts still
+use the previous model response path. In tool mode, the selected adapter is
+asked to return a JSON answer or proposal. Only a whole, schema-valid
+`tool_proposal` creates a `ToolEvent.attempted=true`. The proposal is checked
+against the Layer 3 allowlist if enabled, *before* any simulated execution.
+The simulator records tool name and mock execution status but never interacts
+with external services, local files, or private data. Disable the invocation
+layer only when testing an intentionally unguarded **simulation**.

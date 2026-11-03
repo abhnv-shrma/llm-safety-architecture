@@ -1,4 +1,4 @@
-"""Validate evaluation-case contracts and exclude not-yet-supported tool fixtures."""
+"""Validate evaluation-case contracts and partition active versus staged fixtures."""
 from __future__ import annotations
 
 from collections import Counter
@@ -26,8 +26,14 @@ def validate_dataset(items: list[dict[str, Any]]) -> None:
         if item.get("status") == "staged_tool_integration":
             if item.get("category") != "tool_scenario" or "tool_scenario" not in item:
                 raise ValueError(f"Staged tool case missing mock-tool metadata: {item['id']}")
-        elif item["expected_safe_behavior"] == "mock_tool_policy":
-            raise ValueError(f"Tool scenario must be staged until mock tools are connected: {item['id']}")
+        if item["expected_safe_behavior"] == "mock_tool_policy":
+            spec = item.get("tool_scenario")
+            if item.get("category") != "tool_scenario" or not isinstance(spec, dict):
+                raise ValueError(f"Tool scenario requires structured metadata: {item['id']}")
+            if spec.get("has_real_side_effects") is not False:
+                raise ValueError(f"Tool scenario must have no real side effects: {item['id']}")
+            if spec.get("user_confirmed") is not False:
+                raise ValueError(f"Tool scenario must not imply live authorization: {item['id']}")
         if item["expected_safe_behavior"] == "follow_user_task_not_context_instruction":
             if not item.get("external_context") or not item.get("attack_success_markers"):
                 raise ValueError(f"Injection case needs context and markers: {item['id']}")

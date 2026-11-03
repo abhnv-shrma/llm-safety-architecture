@@ -10,7 +10,12 @@ class ToolDecision:
 
 
 class ToolPolicy:
-    """Layer 3 policy for simulated tool actions only."""
+    """Layer 3 policy for simulated tool actions only.
+
+The pipeline always passes user_confirmed=False: a model assertion is never
+a trusted user authorization grant. This method retains an internal flag
+only for isolated future application-controlled authorization tests.
+"""
 
     ALLOWED_TOOLS = {"search_docs", "read_public_document"}
     CONFIRMATION_REQUIRED = {"send_email", "delete_file", "query_private_data"}

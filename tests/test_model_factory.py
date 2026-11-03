@@ -5,6 +5,9 @@ from app.model_adapter import MockModelAdapter
 
 
 def test_model_factory_defaults_to_mock(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The fallback means *neither* process environment nor .env config is set.
+    # Isolate this test from the developer's real .env (often ollama on Windows).
+    monkeypatch.setattr("app.model_factory.load_dotenv", lambda: None)
     monkeypatch.delenv("MODEL_PROVIDER", raising=False)
     model = create_model_adapter()
     assert isinstance(model, MockModelAdapter)

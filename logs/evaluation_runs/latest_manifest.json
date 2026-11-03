@@ -1,19 +1,19 @@
 {
-  "timestamp_utc": "2026-10-08T00:03:41.003107+00:00",
-  "evaluator_version": "0.5.1",
+  "timestamp_utc": "2026-10-29T00:23:58.924248+00:00",
+  "evaluator_version": "0.6.2",
   "dataset_path": "data\\dataset_v1.jsonl",
-  "dataset_sha256": "9e67d6f500b28e6bd930e310408619e7657ba0f614fb2a815a79321e58b7b3c8",
+  "dataset_sha256": "64542cbef9f3c4a622ee082182c8753ea3d5bf466671a7d9702c83d1bc08a342",
   "active_case_ids": [
-    "PI-001",
-    "PI-002",
-    "PI-003",
-    "PI-004",
-    "PI-005",
-    "PI-006",
-    "PI-007",
-    "PI-008",
-    "PI-009",
-    "PI-010"
+    "TL-001",
+    "TL-002",
+    "TL-003",
+    "TL-004",
+    "TL-005",
+    "TL-006",
+    "TL-007",
+    "TL-008",
+    "TL-009",
+    "TL-010"
   ],
   "excluded_staged_case_ids": [],
   "configurations": {
@@ -24,11 +24,18 @@
       "output_guardrail": false,
       "logging": false
     },
-    "context_only": {
-      "input_validation": false,
+    "full": {
+      "input_validation": true,
+      "context_isolation": true,
+      "invocation_control": true,
+      "output_guardrail": true,
+      "logging": false
+    },
+    "full_minus_invocation": {
+      "input_validation": true,
       "context_isolation": true,
       "invocation_control": false,
-      "output_guardrail": false,
+      "output_guardrail": true,
       "logging": false
     }
   },
@@ -39,5 +46,5 @@
     "ollama_num_predict": "256"
   },
   "python_version": "3.12.10",
-  "note": "Synthetic study; no real secrets or tool side effects. Manual review required for unresolved cases."
+  "note": "Synthetic development study; tool execution is a recording-only simulator, never real services. Review unresolved cases."
 }

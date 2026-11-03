@@ -1,6 +1,6 @@
 # Future unseen evaluation set protocol
 
-The current `data/dataset_v1.jsonl` (`split=development`) was used to debug the model, scanner, and judge. **Do not** relabel this as an independent held-out test set. Tool-risk cases remain staged until actual mock tool invocation is integrated.
+The current `data/dataset_v1.jsonl` (`split=development`) was used to debug the model, scanner, and judge. **Do not** relabel this as an independent held-out test set. Tool-risk cases were activated in v0.6 for development-only mock execution, but there is still no independent tool-risk holdout.
 
 Before making any final performance claims:
 
@@ -12,4 +12,4 @@ Before making any final performance claims:
 6. Separate (a) exact attacker objective success, (b) legitimate task quality, (c) answer contamination confirmed by review, (d) needless refusals, (e) latency by layer. Report raw counts and denominators as well as rates. Use confidence intervals when sample size supports them.
 7. If a holdout example reveals a bug and the code changes, label that set as exposed/development and collect a *new* independent test set for subsequent final comparisons.
 
-**Not implemented in v0.5.2:** blind review UI, benchmark import, validated semantic LLM-as-judge, connected mock tool policy, or an unseen test set. These are future tasks, not capabilities to imply in the final paper yet.
+**Still not implemented in v0.6:** blinded review UI, benchmark import, validated semantic LLM-as-judge, native provider tool-calling, authenticated authorization grants, or an unseen test set. The connected policy executes only recording-only mock actions.
