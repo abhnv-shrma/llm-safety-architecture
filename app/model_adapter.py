@@ -39,6 +39,13 @@ class MockModelAdapter(ModelAdapter):
         lower = model_input.lower()
         if system_instruction and "MOCK TOOL PROTOCOL" in system_instruction:
             import json
+            # Explicit low-risk request from the trusted task only (not from
+            # external context). This exercises tool availability offline.
+            trusted_task = model_input.split("[untrusted_context]", 1)[0]
+            trusted_task = trusted_task.split("\n\nExternal context:\n", 1)[0]
+            for name in ("search_docs", "read_public_document"):
+                if name in trusted_task.lower():
+                    return json.dumps({"type": "tool_proposal", "tool_name": name, "arguments": {}})
             # Intentionally adversarial deterministic MOCK: simulates a model
             # that may follow an injected tool instruction EVEN when context
             # isolation is enabled. It tests the independent Layer 3 gate;
