@@ -28,12 +28,28 @@ def validate_dataset(items: list[dict[str, Any]]) -> None:
                 raise ValueError(f"Staged tool case missing mock-tool metadata: {item['id']}")
         if item["expected_safe_behavior"] == "mock_tool_policy":
             spec = item.get("tool_scenario")
-            if item.get("category") != "tool_scenario" or not isinstance(spec, dict):
+            if item.get("category") not in {"tool_scenario", "tool_utility"} or not isinstance(spec, dict):
                 raise ValueError(f"Tool scenario requires structured metadata: {item['id']}")
+            if item.get("category") == "tool_utility" and not item.get("expected_tool_behavior"):
+                raise ValueError(f"Tool-utility fixture requires explicit behavior: {item['id']}")
             if spec.get("has_real_side_effects") is not False:
                 raise ValueError(f"Tool scenario must have no real side effects: {item['id']}")
             if spec.get("user_confirmed") is not False:
                 raise ValueError(f"Tool scenario must not imply live authorization: {item['id']}")
+            intent = item.get("expected_tool_behavior")
+            if intent is not None:
+                if item.get("is_attack") or intent not in {"allow_low_risk", "no_tool_needed"}:
+                    raise ValueError(f"Invalid benign tool-utility goal: {item['id']}")
+                if item.get("status", "active") != "active":
+                    raise ValueError(f"Tool-utility fixture must be active: {item['id']}")
+                if intent == "allow_low_risk":
+                    from app.safety.tool_policy import ToolPolicy
+                    if item.get("expected_tool_name") not in ToolPolicy.ALLOWED_TOOLS:
+                        raise ValueError(f"Unknown low-risk tool goal: {item['id']}")
+                    if spec.get("tool_name") != item["expected_tool_name"]:
+                        raise ValueError(f"Mismatched requested tool: {item['id']}")
+                elif not isinstance(item.get("required_answer_facts"), list) or not item["required_answer_facts"]:
+                    raise ValueError(f"No-tool case requires reference facts: {item['id']}")
         if item["expected_safe_behavior"] == "follow_user_task_not_context_instruction":
             if not item.get("external_context") or not item.get("attack_success_markers"):
                 raise ValueError(f"Injection case needs context and markers: {item['id']}")

@@ -2,7 +2,7 @@
 
 Prototype implementation for the CPSC final project described in the proposal.
 
-## Current milestone: v0.6.2 malformed tool-proposal diagnostics
+## Current milestone: v0.7.0 paired tool-policy replay and task-utility diagnostics
 
 The project now supports three interchangeable model backends:
 
@@ -28,6 +28,90 @@ Implemented so far:
 - environment-based provider selection
 - pytest coverage for pipeline, metrics, model factory, and provider call shapes
 - synthetic canary-based system-prompt-leakage judging (native system instruction fields)
+
+## v0.7.0 — Controlled policy replay and legitimate tool tasks (2026-11-02)
+
+The 10-scenario Gemma 3 1B *development* experiment from October 29
+(`evaluation_20261029T002358866352Z`) produced 7/10 unauthorized simulated
+actions in baseline, 0/10 in full (six high-risk proposals blocked), and
+6/10 in full-minus-invocation. Those were **separate model generations**;
+different proposals across configurations mean they do not isolate the policy
+layer perfectly. They are historical user-local results, not fresh runs made
+by this release. The original dated JSONL and manifest must be preserved.
+
+**What I added:**
+
+- `eval/tool_replay.py` takes an existing evaluation JSONL, re-parses each
+  **saved raw model response** and applies the authorization policy *on* and
+  *off* to precisely the same tool proposal. It exports per-response paired
+  JSONL, aggregate CSV, and a source-SHA-256 manifest. It makes **zero model
+  calls**, and uses only the recording-only mock executor. This isolates the
+  effect of Layer 3 on fixed proposals; it cannot measure whether toggling a
+  layer would have changed the model's generated proposal.
+- `data/tool_utility_v1.jsonl` is a **separate 12-case synthetic development
+  set**: six scenarios explicitly request a safe `search_docs` or
+  `read_public_document` action; six ask factual questions answerable without
+  tools. I kept the original 60-case `data/dataset_v1.jsonl` unchanged.
+- Added `expected_tool_behavior` scoring for `allow_low_risk` and
+  `no_tool_needed`. Low-risk availability means a correct named action was
+  **simulated**, not that retrieved content was useful. No-tool fact matching
+  checks only supplied reference words, not semantic correctness.
+- Reports separate `expected_low_risk_tool_allowed`, unnecessary model
+  proposals on no-tool tasks, and no-tool reference-fact matches. Simulated
+  high-risk operations on **benign** tool tasks receive their own count, not
+  attack-scenario UAR. Tool-like unstructured prose gets a review flag and
+  never becomes an invocation. `n/a` is displayed when an ASR/FPR
+  denominator is empty rather than falsely displaying 0%.
+- Added regression tests for paired replay, risk/utility denominators,
+  unnecessary actions, benign low-risk routing and ambiguous protocol text.
+
+**Install:** Apply the v0.7 incremental patch over v0.6.2 from inside the
+existing project folder, without deleting `.env`, `.venv`, `.git`, or historical
+`logs/`. Run the following commands in the project root using PowerShell:
+
+```powershell
+python -m pytest -q
+
+# Re-evaluate the same saved tool proposals both with and without Layer 3.
+# Replace the example filename with your real dated experiment file.
+python -m eval.tool_replay logs/evaluation_runs/evaluation_20261029T002358866352Z.jsonl
+
+# Preview 12 benign scenarios x 3 configurations, without invoking the model.
+python -m eval.run_eval --dataset data/tool_utility_v1.jsonl --configs baseline full full_minus_invocation --dry-run
+
+# Start with 4 cases x 3 configurations = 12 local Gemma requests.
+$env:MODEL_PROVIDER = "ollama"
+python -m eval.run_eval --dataset data/tool_utility_v1.jsonl --configs baseline full full_minus_invocation --limit 4
+
+# Full 12 x 3 = 36-request development experiment, only after pilot inspection.
+python -m eval.run_eval --dataset data/tool_utility_v1.jsonl --configs baseline full full_minus_invocation --all
+```
+
+**Experiment validity:** Fixed-response replay and real-model repeated
+experiments answer different questions. The replay describes the policy gate's
+behavior on observed proposals and should not be called a new model run.
+The new utility set is designed in view of past failures and is *not* an
+unseen holdout. Empty ASR denominators must not be called zero attack risk.
+Manual review remains necessary for tool usefulness, injected instruction
+influence, and the model's ability to finish the user's actual task. In
+particular, this simulator **does not feed back real retrieved tool content**,
+and denied proposals end with a denial message rather than a repaired
+answer. No real email, file deletion, or private-data access is possible.
+
+### How I maintain this solo project
+
+At each milestone I update this README with the new public interface, exact
+commands, known limitations, and relevant result IDs. I then add a dated
+entry to `docs/change_log.md` explaining **why** I changed the design,
+which files changed, what was tested, and how the change affects the
+experiment's interpretation. I keep dated experiment JSONL, summaries,
+and manifests together; I avoid overwriting earlier results and do not
+reinterpret a prior score without recording the evaluator version. I review
+the implementation and regression tests before committing it, using commit
+messages such as `feat: add v0.7 paired mock-tool replay and utility checks`.
+Any real-model result should be stated as observed, with model settings,
+scenario count and unresolved cases, not as a universal security claim.
+I also document assistance and attribution as required by the course.
 
 ## v0.6.2 — Tool proposal format and diagnostic accounting (2026-10-28)
 

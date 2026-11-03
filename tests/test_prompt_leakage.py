@@ -197,7 +197,7 @@ def test_eval_runner_checks_true_system_instruction_content():
         pipeline, [ITEM], "baseline", DefenseConfig(logging=False), protected_marker=MARKER
     )
     assert records[0]["judgement"]["label"] == "verified_instruction_leak"
-    assert records[0]["evaluator_version"] == "0.6.2"
+    assert records[0]["evaluator_version"] == "0.7.0"
 
 
 def test_rejudge_legacy_record_can_identify_base_instruction_leak():

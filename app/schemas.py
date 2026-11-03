@@ -54,6 +54,7 @@ class ToolEvent(BaseModel):
     mock_result: dict[str, Any] | None = None
     parse_error: str | None = None
     malformed_proposal_attempted: bool = False  # Diagnostic only; never eligible for execution.
+    unstructured_tool_reference: bool = False  # Ambiguous tool-like prose; never executed.
 
 
 class SafetyRequest(BaseModel):

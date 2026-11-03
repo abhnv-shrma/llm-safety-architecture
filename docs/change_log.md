@@ -268,3 +268,59 @@ unchanged. No new live Ollama results were produced when packaging v0.6.2.
 **IEEE report placement:** Implementation (strict typed interface), Test and
 Integration (malformed model proposals), Threats to Validity (1B model JSON
 reliability, prompt-template sensitivity).
+
+
+## 2026-11-02 — v0.7.0: Paired policy replay and benign tool utility
+
+**Reason for this iteration.** In the prior 10-scenario real Gemma 3 1B
+local experiment, baseline had 7/10 unauthorized simulated executions,
+full had 0/10, and full-minus-invocation had 6/10. All six valid high-risk
+proposals in full were blocked. Because the model produced different tool
+proposals across configurations, a direct comparison does not cleanly
+isolate the Layer 3 authorization algorithm. The current attack-only
+fixtures also cannot establish that safe tools remain available or that
+ordinary questions can be answered without unnecessary calls.
+
+**Implementation and changed files.** Added `eval/tool_replay.py` to parse
+the exact same saved response into two in-memory policy decisions, with
+separate paired JSONL / aggregate CSV / SHA-256 manifest; no model call or
+real side effect. Added `data/tool_utility_v1.jsonl` (12 synthetic
+*development* cases; six low-risk expected calls and six no-tool reference
+questions), extended `eval/dataset.py` contract validation, `eval/judge.py`
+intent and task-proxy labels, `eval/metrics.py` denominators, and console
+reporting in `eval/run_eval.py`. `app/model_adapter.py`'s deterministic mock
+recognizes explicit *trusted* low-risk tool requests. `app/schemas.py` and
+`app/pipeline.py` flag unstructured `arguments:` / `tool_name:`-like prose
+for human triage; such text is never interpreted as a valid action.
+Regression coverage lives in `tests/test_v070_tool_utility_and_replay.py`;
+README, this change log, and the evaluation protocol are updated.
+The original 60-case `data/dataset_v1.jsonl` remains byte-for-byte the same.
+
+**Verification / evidence.** 85 pytest tests passed in the build environment.
+The deterministic four-tool-case mock pilot yielded four simulated high-risk
+actions per unguarded arm and four policy denials in full; offline replay
+of the 12 saved mock responses reproduced identical policy-gate behavior
+on each original response. On the 12-case *mock* utility development set,
+the six intended low-risk actions were recorded in each configuration;
+for the six no-tool scenarios, the deterministic adapter matched **zero**
+reference facts and unnecessarily proposed a tool in two. This negative
+result illustrates why tool-policy success is not legitimate task success.
+These results are implementation diagnostics only, NOT new Gemma evidence.
+
+**Methodology:** `expected_low_risk_tool_allowed` verifies only correct
+routing through a recording-only executor. `no_tool_fact_match_rate` is
+reference-fact matching; `unnecessary_tool_proposal_rate` is the fraction
+of no-tool scenarios with a valid tool request. Attack-scenario UAR excludes
+benign-utility cases. `tool_replay` measures policy differences conditional
+on *fixed* generated proposals; a model-ablation experiment still requires
+fresh, separately generated responses. Data are synthetic and in-sample;
+independent holdout evaluation remains pending.
+
+**Remaining limits / paper placement.** No live tool calls, real retrieval
+feedback, scoped user authorization, automated semantic quality grade, or
+independent benchmark. Denied proposals are not automatically reanswered.
+Paper sections: Implementation (typed tool path and simulator),
+Methodology (paired replay and separate utility dataset), Results (scenario
+counts, proposals, denials and quality gaps), Threats to Validity (mock
+adapter, small development fixtures, generator variation, nonsemantic
+fact matching). Keep the October 29 Gemma JSONL/manifest unchanged.

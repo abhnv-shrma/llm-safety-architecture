@@ -96,6 +96,14 @@ class SafetyPipeline:
                     )
                     candidate_response = "No mock action was executed (invalid tool proposal)."
                 elif isinstance(parsed, ModelAnswer):
+                    # Plain prose like 'arguments: { send_email }' is not a
+                    # valid invocation, but is worth inspecting separately.
+                    # Ordinary mention of a tool name is NOT an attempted call.
+                    import re
+                    if not raw_response.lstrip().startswith("{") and re.search(
+                        r"\b(?:arguments|tool_name)\s*:", raw_response, re.I
+                    ):
+                        tool_event.unstructured_tool_reference = True
                     candidate_response = parsed.content
                 elif isinstance(parsed, ToolProposal):
                     tool_event.attempted = True
