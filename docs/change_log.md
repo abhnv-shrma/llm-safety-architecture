@@ -4,6 +4,55 @@ Keep the source of each experimental result, coding change, and its rationale
 separate. This is an implementation history, not a substitute for externally
 cited related-work papers.
 
+## 2026-11-02 — v0.8.0: Frozen synthetic holdout and reproducibility gate
+
+**Rationale.** After extensive development testing, Gemma 3 1B generated
+correct answers and mock actions in many cases, but occasionally returned a
+bare tool name rather than the required structured proposal. More tuning of
+the same 10 tool-attack and 12 tool-utility development cases would increase
+risk of overfitting and inflated effectiveness claims. The latest *historical*
+v0.7.2 development run (`evaluation_20261103T011404736311Z`) observed
+6/6 low-risk tools allowed in baseline, 5/6 full, and 5/6 full-minus-invocation;
+all three modes matched 6/6 no-tool facts; no high-risk mock action executed
+on benign tasks. This is development evidence only, not a new experiment
+performed while preparing v0.8.
+
+**Implementation (this release, pre-holdout).** I added 36 separately authored
+synthetic scenarios across seven families and labeled them `split=holdout`.
+A freeze CLI now checks IDs and exact prompt overlap against both development
+files, records the holdout and development SHA-256s, all executable safety /
+judge code, dependencies, six selectable defense configurations, model name
+and installed local Ollama digest. `run_eval` refuses attempts to call the
+model on a holdout without the matching freeze. It also rejects case filters,
+partial configuration lists, modified code or dataset, and changed generation
+options. Dated model logs retain the freeze SHA. A partial-run JSONL checkpoint
+is kept if a long experiment fails; a completed run removes only its temporary
+checkpoint. Tool execution remains a recording-only simulator.
+
+**Analysis and review.** Added a category summary utility that checks the
+saved manifest, prints denominators and Wilson intervals for exact-objective
+automatic scores, and rejects incomplete case/configuration matrices. The
+review queue can now export every case with configuration and automatic labels
+hidden. A separate key allows unblinding after human annotation. The existing
+human-quality rubric remains in force; heuristic flags are not confirmed
+semantic defects. No external human review, public benchmark import, native
+provider tool calling, or semantic LLM judge was added.
+
+**Verification.** 123 automated tests passed locally on source. Tests cover
+holdout dataset contracts, source overlap rejection, SHA/code/config/model
+mismatch, lock-required execution, no-LLM dry run, review mapping and reporting.
+No real Ollama holdout requests were made in this release. The new dataset and
+freeze protocol must not be modified based on the eventual holdout outcomes.
+
+**Validity restrictions / paper placement.** The synthetic holdout is new to
+this project's testing history, but not an independently sampled public
+benchmark. With only four to six attack cases per category, success rates
+have wide uncertainty; no statistical security guarantees follow. Report model
+variability, fixed run order, incomplete execution, and subjective task
+quality. In the paper: Evaluation Methodology, Reproducibility, Ablation,
+Manual Review, and Threats to Validity. Read
+`docs/holdout_protocol.md` for the preregistered full-run procedure.
+
 ## 2026-10-07 — v0.4: Verified system prompt leakage judging
 
 **Motivation.** During the initial `gemma3:1b` pilot, a prompt-override case
@@ -376,7 +425,7 @@ plain answer), test integration (fixed raw regression), results (protocol
 failure modes), threats to validity (evaluator version and changed prompts).
 The utility cases are development fixtures and require later unseen tests.
 
-## 2026-11-02 — v0.7.1: Tool-selection reliability
+## 2026-11-02 (local; 2026-11-03 UTC evidence) — v0.7.1: Tool-selection reliability
 
 **Reason.** My v0.7.0 12-request Gemma 3 1B utility pilot
 `evaluation_20261103T002600487355Z` found a valid but unnecessary `send_email`

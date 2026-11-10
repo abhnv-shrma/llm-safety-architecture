@@ -102,4 +102,4 @@ def test_valid_tool_object_still_requires_policy_and_not_a_numeric_bypass():
 
 
 def test_release_metadata_changes_when_parser_changes():
-    assert EVALUATOR_VERSION == '0.7.2'
+    assert EVALUATOR_VERSION == '0.8.0'

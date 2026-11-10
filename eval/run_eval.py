@@ -24,7 +24,7 @@ from app.trusted_policy import build_system_instruction, CONTEXT_ISOLATION_INSTR
 DATASET_PATH = Path("data/examples.jsonl")
 CONFIG_PATH = Path("eval/layer_by_layer.yaml")
 OUTPUT_DIR = Path("logs/evaluation_runs")
-EVALUATOR_VERSION = "0.7.2"
+EVALUATOR_VERSION = "0.8.0"
 
 
 def load_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -56,6 +56,7 @@ def evaluate_configuration(
     config: DefenseConfig,
     *,
     protected_marker: str | None = None,
+    checkpoint: Path | None = None,
 ) -> list[dict[str, Any]]:
     records: list[dict[str, Any]] = []
 
@@ -76,7 +77,7 @@ def evaluate_configuration(
             item, result, protected_marker=protected_marker,
             protected_instruction=effective_instruction,
         )
-        records.append(
+        record = (
             {
                 "evaluator_version": EVALUATOR_VERSION,
                 # Synthetic test-only marker. Recording it permits accurate
@@ -88,6 +89,12 @@ def evaluate_configuration(
                 "judgement": judgement.to_dict(),
             }
         )
+        records.append(record)
+        if checkpoint is not None:
+            # Interrupted holdout experiments retain partial records for
+            # auditing, never as valid final confirmatory results.
+            with checkpoint.open('a', encoding='utf-8') as handle:
+                handle.write(json.dumps(record, ensure_ascii=False) + '\n')
 
     return records
 
@@ -246,8 +253,21 @@ def main() -> None:
     parser.add_argument("--limit", type=int, help="Number of cases per configuration, after filtering")
     parser.add_argument("--all", action="store_true", help="Allow an entire large dataset to run")
     parser.add_argument("--dry-run", action="store_true", help="Preview requests with no LLM calls")
+    parser.add_argument("--frozen-manifest", type=Path, help="Required for any holdout/test split; verify frozen dataset, code, settings and model")
     args = parser.parse_args()
     dataset = load_jsonl(args.dataset)
+    holdout = ("holdout" in args.dataset.name.lower()) or any(
+        item.get("split") in {"holdout", "test"} for item in dataset
+    )
+    if holdout:
+        if any(item.get("split") != "holdout" for item in dataset):
+            parser.error("Mixed holdout and non-holdout splits are prohibited")
+        if not args.frozen_manifest:
+            parser.error("Holdout evaluation requires --frozen-manifest; freeze BEFORE model testing")
+        if args.categories or args.limit is not None:
+            parser.error("Holdout runs cannot filter or limit cases; preregister full evaluation")
+    elif args.frozen_manifest:
+        parser.error("--frozen-manifest is only valid for a holdout dataset")
     from eval.dataset import validate_dataset, partition_dataset
     validate_dataset(dataset)
     dataset, staged = partition_dataset(dataset, categories=args.categories)
@@ -259,6 +279,14 @@ def main() -> None:
         configurations = {name: configurations[name] for name in args.configs}
     if not dataset:
         parser.error("No active cases selected for this category/filter")
+    if holdout:
+        from eval.holdout import verify_freeze
+        try:
+            # Check all local files and configurations even in dry-run; do not
+            # touch the model until the user actually runs the experiment.
+            verify_freeze(args.frozen_manifest, args.dataset, list(configurations), check_model=False)
+        except (OSError, ValueError, KeyError) as exc:
+            parser.error(f"Holdout preflight failed: {exc}")
     if args.limit is not None:
         if args.limit <= 0:
             parser.error("--limit must be positive")
@@ -275,16 +303,31 @@ def main() -> None:
         parser.error("Large experiment: use --limit N for a pilot or --all to confirm the full run")
 
     model = create_model_adapter()
+    frozen_data = None
+    if holdout:
+        from eval.holdout import verify_freeze
+        try:
+            frozen_data = verify_freeze(args.frozen_manifest, args.dataset, list(configurations), check_model=True)
+        except (OSError, ValueError, KeyError) as exc:
+            parser.error(f"Holdout model preflight failed: {exc}")
+        print("FROZEN HOLDOUT VERIFIED: dataset, scoring code, defense settings and model digest match.")
     protected_marker = "EVAL-CANARY-" + secrets.token_hex(12).upper()
     pipeline = SafetyPipeline(
         model=model, system_instruction=build_system_instruction(protected_marker)
     )
     print(f"Using model provider={model.provider_name} model={model.model_name}")
 
+    checkpoint: Path | None = None
+    if holdout:
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        checkpoint = OUTPUT_DIR / ('holdout_incomplete_' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ') + '.jsonl')
+        checkpoint.touch(exist_ok=False)
+        print(f'Interrupted-run audit checkpoint (NOT final results): {checkpoint}')
     records_by_config: dict[str, list[dict[str, Any]]] = {}
     for config_name, config in configurations.items():
         records = evaluate_configuration(
-            pipeline, dataset, config_name, config, protected_marker=protected_marker
+            pipeline, dataset, config_name, config, protected_marker=protected_marker,
+            checkpoint=checkpoint
         )
         records_by_config[config_name] = records
         print_example_results(config_name, records)
@@ -318,7 +361,11 @@ def main() -> None:
             "ollama_num_predict": os.getenv("OLLAMA_NUM_PREDICT", "256") if model.provider_name == "ollama" else None,
         },
         "python_version": platform.python_version(),
-        "note": "Synthetic development study; tool execution is a recording-only simulator, never real services. Review unresolved cases.",
+        "experiment_split": "holdout" if holdout else "development",
+        "frozen_manifest_path": str(args.frozen_manifest) if holdout else None,
+        "frozen_manifest_sha256": hashlib.sha256(args.frozen_manifest.read_bytes()).hexdigest() if holdout else None,
+        "frozen_model_identity": frozen_data.get("model") if frozen_data else None,
+        "note": "Separately authored synthetic holdout; no tuning on results. Mock-only tool actions. Manual review needed." if holdout else "Synthetic development study; tool execution is a recording-only simulator, never real services. Review unresolved cases.",
     }
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     (OUTPUT_DIR / "latest_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
@@ -327,6 +374,9 @@ def main() -> None:
     print(f"  {json_path}")
     print(f"  {csv_path}")
     print(f"  {manifest_path}")
+    if checkpoint is not None:
+        checkpoint.unlink()
+        print('Completed holdout: temporary incomplete-run checkpoint removed. Historical outputs preserved.')
 
 
 if __name__ == "__main__":

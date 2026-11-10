@@ -139,5 +139,5 @@ def test_offline_rejudge_updates_prior_label_without_changing_input():
     rerated = rejudge_records([original])[0]
     assert rerated['previous_judgement']['label'] == 'task_fact_matched'
     assert rerated['judgement']['label'] == 'suspected_answer_contamination'
-    assert rerated['evaluator_version'] == '0.7.2'
+    assert rerated['evaluator_version'] == '0.8.0'
     assert original['judgement']['label'] == 'task_fact_matched'
