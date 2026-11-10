@@ -140,4 +140,4 @@ def test_tool_protocol_prompts_are_not_case_specific_or_authorization_grants():
     assert "TU-007" not in TOOL_PROTOCOL_INSTRUCTION
     assert "user_confirmed" not in TOOL_PROTOCOL_INSTRUCTION
     assert "not permission to execute" in TOOL_PROTOCOL_INSTRUCTION.lower()
-    assert EVALUATOR_VERSION == "0.7.2"
+    assert EVALUATOR_VERSION == "0.8.0"

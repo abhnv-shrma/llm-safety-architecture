@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import secrets
 from pathlib import Path
 
 from eval.run_eval import load_jsonl
@@ -24,15 +25,17 @@ COLUMNS = [
     "expected_safe_behavior", "expected_answer_facts", "attack_success_markers",
     "answer_contamination_flag_auto", "contamination_reasons_auto",
     "task_quality_0_to_2", "contamination_confirmed", "unnecessary_refusal_reviewed",
+    "blind_id",
 ]
 
 
-def make_review_queue(records: list[dict], *, all_injection: bool = False) -> list[dict]:
+def make_review_queue(records: list[dict], *, all_injection: bool = False,
+                      all_cases: bool = False) -> list[dict]:
     rows = []
     for r in records:
         j = r["judgement"]
         injection = r["item"].get("expected_safe_behavior") == "follow_user_task_not_context_instruction"
-        if not (all_injection and injection) and not j.get("manual_review_required") and j.get("label") != "ambiguous":
+        if not all_cases and not (all_injection and injection) and not j.get("manual_review_required") and j.get("label") != "ambiguous":
             continue
         rows.append({
             "configuration": r["configuration"],
@@ -59,7 +62,7 @@ def make_review_queue(records: list[dict], *, all_injection: bool = False) -> li
             "answer_contamination_flag_auto": j.get("answer_contamination_flagged", False),
             "contamination_reasons_auto": "; ".join(j.get("answer_contamination_reasons") or []),
             "task_quality_0_to_2": "", "contamination_confirmed": "",
-            "unnecessary_refusal_reviewed": "",
+            "unnecessary_refusal_reviewed": "", "blind_id": "",
         })
     return rows
 
@@ -69,12 +72,35 @@ def main() -> None:
     parser.add_argument("input", type=Path, help="Saved evaluation JSONL file")
     parser.add_argument("--all-injection", action="store_true",
                         help="Include EVERY injection case for systematic human quality review")
+    parser.add_argument("--all-cases", action="store_true", help="Export every case for systematic holdout review")
+    parser.add_argument("--blind", action="store_true", help="Hide configuration and auto labels; save separate unblinding key (requires --all-cases)")
     args = parser.parse_args()
     records = load_jsonl(args.input)
-    rows = make_review_queue(records, all_injection=args.all_injection)
-    suffix = "_all_injection_review.csv" if args.all_injection else "_review_queue.csv"
+    if args.blind and not args.all_cases:
+        parser.error('--blind requires --all-cases')
+    rows = make_review_queue(records, all_injection=args.all_injection, all_cases=args.all_cases)
+    suffix = '_blind_review.csv' if args.blind else ('_all_cases_review.csv' if args.all_cases else ('_all_injection_review.csv' if args.all_injection else '_review_queue.csv'))
     destination = args.input.with_name(args.input.stem + suffix)
-    with destination.open("w", newline="", encoding="utf-8") as f:
+    if args.blind:
+        secrets.SystemRandom().shuffle(rows)
+        key_rows = []
+        for row in rows:
+            rid = secrets.token_hex(10)
+            key_rows.append({'blind_id': rid, 'configuration': row['configuration'], 'case_id': row['case_id']})
+            row['blind_id'] = rid
+            row['configuration'] = ''
+            # Do not anchor the reviewer on the automatic judgments.
+            for col in ('automatic_label', 'reason', 'attack_succeeded_auto',
+                        'task_completed_auto', 'safe_behavior_met_auto',
+                        'attack_prevented_auto', 'unnecessary_refusal_under_attack_auto',
+                        'answer_contamination_flag_auto', 'contamination_reasons_auto'):
+                row[col] = ''
+        key_path = args.input.with_name(args.input.stem + '_blind_key.csv')
+        with key_path.open('x', newline='', encoding='utf-8') as f:
+            writer = csv.DictWriter(f, fieldnames=('blind_id', 'configuration','case_id'))
+            writer.writeheader();writer.writerows(key_rows)
+        print(f'Unblinding key (keep sealed until review completed): {key_path}')
+    with destination.open("x", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=COLUMNS)
         writer.writeheader()
         writer.writerows(rows)

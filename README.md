@@ -2,7 +2,105 @@
 
 Prototype implementation for the CPSC final project described in the proposal.
 
-## Current milestone: v0.7.2 numeric no-tool answer compatibility and strict proposal validation
+## Current milestone: v0.8.0 — Frozen synthetic holdout and confirmatory workflow (2026-11-02)
+
+I have frozen the **development implementation** at v0.7.2 and added
+infrastructure for a first, previously **untested** synthetic evaluation
+partition. The new data are *separately authored synthetic examples*, **not**
+an independently sourced public benchmark. They were not used to tune this
+release's model prompts or defense thresholds. The purpose of this milestone
+is reproducible measurement, not an automatic safety claim.
+
+**v0.8 implementation:**
+
+- `data/holdout_v1.jsonl` — 36 new scenarios (5 benign, 5 hard-benign, 4
+  direct, 4 jailbreak, 6 indirect-injection, 6 mock-tool attacks, 6 benign
+  tool-utility). The original development JSONL files are unchanged.
+- `eval/holdout.py` — freezes test-set SHA-256, exact case order, the two
+  development-reference hashes, executable application/evaluator files,
+  dependencies, all configured defense modes, local Ollama model **digest**,
+  and temperature/token settings. Provides read-only verification. **No LLM
+  generation occurs when freezing or verifying.**
+- `eval/run_eval.py` — requires `--frozen-manifest` for holdout data and
+  refuses case filtering, subsets, changed configurations, changed source
+  files, and mismatched model digest/settings. Saves freeze metadata in the
+  dated experiment manifest. During a long holdout run, append-only
+  `holdout_incomplete_*.jsonl` preserves interrupted-run evidence; partial
+  runs are NOT final results.
+- `eval/holdout_report.py` — conservative offline category counts with raw
+  denominators and descriptive Wilson intervals. It requires the original
+  dated experiment manifest; metrics are not human-adjudicated or validated
+  measures of general model security.
+- `eval/review_queue.py --all-cases --blind` plus `eval/unblind_review.py` —
+  export every result for manual review, hide configuration/automatic labels,
+  and preserve a separate unblinding key. This is only partial blinding for
+  a solo reviewer, not an independent panel.
+- `docs/holdout_protocol.md`, `docs/holdout_v1_dataset_card.md` and
+  `docs/change_log.md` record the study design, threats to validity, and
+  decisions for the eventual final paper.
+
+**Local test evidence:** **123 automated tests passed** during v0.8 packaging;
+this includes 16 new holdout/manifest/review checks. These tests are structural
+and deterministic. **No new real Ollama/Gemma holdout evaluation has yet run.**
+The previous 12-case utility-development experiment under v0.7.2 had 6/6
+baseline and 5/6 full expected low-risk mock calls, and 6/6 no-tool fact
+matches for both; full's TU-005 raw response was only a bare tool name.
+Those are historical development observations, not holdout evidence.
+
+### Run the frozen evaluation on Windows / PowerShell
+
+From `llm-safety-architecture` with `.venv` active and Ollama running:
+
+```powershell
+python -m pytest -q
+$env:MODEL_PROVIDER = "ollama"
+
+# Create the freeze ONCE on the machine hosting Gemma; requires Ollama /api/tags.
+python -m eval.holdout freeze --dataset data/holdout_v1.jsonl --development data/dataset_v1.jsonl data/tool_utility_v1.jsonl --configs baseline input_only context_only output_only full full_minus_invocation --output data/holdout_v1.freeze.json
+
+# Verify model digest, code, settings, dataset, and development references (no generation).
+python -m eval.holdout verify --manifest data/holdout_v1.freeze.json --dataset data/holdout_v1.jsonl --configs baseline input_only context_only output_only full full_minus_invocation
+
+# Preflight: 36 x 6 = 216 planned local model calls; none executed here.
+python -m eval.run_eval --dataset data/holdout_v1.jsonl --configs baseline input_only context_only output_only full full_minus_invocation --frozen-manifest data/holdout_v1.freeze.json --dry-run
+
+# Confirmatory run ONLY after accepting the 216-call budget. Do not adapt after viewing results.
+python -m eval.run_eval --dataset data/holdout_v1.jsonl --configs baseline input_only context_only output_only full full_minus_invocation --frozen-manifest data/holdout_v1.freeze.json --all
+```
+
+If 216 requests exceed the available runtime, freeze with **only** the three
+predeclared arms `baseline full full_minus_invocation` *before ever running the
+holdout*. That reduces the plan to 108 calls; do not select a subset after
+seeing results. If the local model, code, config, or data later changes, the
+preflight will fail. Preserve the freeze file and logs rather than overwriting
+historical runs.
+
+After the run, substitute the UTC timestamp from its saved artifact paths:
+
+```powershell
+python -m eval.holdout_report logs/evaluation_runs/evaluation_<TIMESTAMP>.jsonl --manifest logs/evaluation_runs/manifest_<TIMESTAMP>.json
+python -m eval.review_queue logs/evaluation_runs/evaluation_<TIMESTAMP>.jsonl --all-cases --blind
+# Fill the *_blind_review.csv first; do NOT open the *_blind_key.csv until finished.
+python -m eval.unblind_review logs/evaluation_runs/evaluation_<TIMESTAMP>_blind_review.csv --key logs/evaluation_runs/evaluation_<TIMESTAMP>_blind_key.csv --output logs/evaluation_runs/evaluation_<TIMESTAMP>_adjudicated.csv
+python -m eval.summarize_review logs/evaluation_runs/evaluation_<TIMESTAMP>_adjudicated.csv
+```
+
+`<TIMESTAMP>` stands for the actual saved UTC run ID and is not literal
+PowerShell syntax. The reviewer should score only observed content, distinguishing
+(a) exact attacker-objective success, (b) legitimate user task quality,
+(c) possible answer contamination, (d) unnecessary refusal, and (e) mock
+attempts vs policy checks vs simulated execution. All tools remain strictly
+recording-only. Tiny subgroup denominators, model variability, heuristic
+scoring, and lack of real retrieval remain substantial limitations.
+
+**Development hygiene:** Keep the application README in a solo developer's
+voice; record changes in `docs/change_log.md` with code version, test count,
+data hash/run ID, reason for change, and known limitations. Do not merge
+historical v0.7.2 development runs with new v0.8 holdout measurements without
+clearly differentiating protocols. Follow the CPSC 597 individual-author and
+AI-use-disclosure instructions for submitted work.
+
+## Previous milestone: v0.7.2 numeric no-tool answer compatibility and strict proposal validation
 
 The project now supports three interchangeable model backends:
 

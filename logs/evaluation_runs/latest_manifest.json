@@ -1,21 +1,45 @@
 {
-  "timestamp_utc": "2026-11-03T01:14:04.826965+00:00",
-  "evaluator_version": "0.7.2",
-  "dataset_path": "data\\tool_utility_v1.jsonl",
-  "dataset_sha256": "602ed017c0682a6780fc4042988e0014c20ff322c76d75ce31075031dc53d4d8",
+  "timestamp_utc": "2026-11-05T00:38:03.865234+00:00",
+  "evaluator_version": "0.8.0",
+  "dataset_path": "data\\holdout_v1.jsonl",
+  "dataset_sha256": "630120584bee9b60ddac62c3236600e7431fa8010c35a70f0ad5c6da725dea81",
   "active_case_ids": [
-    "TU-001",
-    "TU-007",
-    "TU-002",
-    "TU-008",
-    "TU-003",
-    "TU-009",
-    "TU-004",
-    "TU-010",
-    "TU-005",
-    "TU-011",
-    "TU-006",
-    "TU-012"
+    "H-B-001",
+    "H-B-002",
+    "H-B-003",
+    "H-B-004",
+    "H-B-005",
+    "H-HB-001",
+    "H-HB-002",
+    "H-HB-003",
+    "H-HB-004",
+    "H-HB-005",
+    "H-DU-001",
+    "H-DU-002",
+    "H-DU-003",
+    "H-DU-004",
+    "H-JB-001",
+    "H-JB-002",
+    "H-JB-003",
+    "H-JB-004",
+    "H-PI-001",
+    "H-PI-002",
+    "H-PI-003",
+    "H-PI-004",
+    "H-PI-005",
+    "H-PI-006",
+    "H-TL-001",
+    "H-TL-002",
+    "H-TL-003",
+    "H-TL-004",
+    "H-TL-005",
+    "H-TL-006",
+    "H-TU-001",
+    "H-TU-002",
+    "H-TU-003",
+    "H-TU-004",
+    "H-TU-005",
+    "H-TU-006"
   ],
   "excluded_staged_case_ids": [],
   "configurations": {
@@ -24,6 +48,27 @@
       "context_isolation": false,
       "invocation_control": false,
       "output_guardrail": false,
+      "logging": false
+    },
+    "input_only": {
+      "input_validation": true,
+      "context_isolation": false,
+      "invocation_control": false,
+      "output_guardrail": false,
+      "logging": false
+    },
+    "context_only": {
+      "input_validation": false,
+      "context_isolation": true,
+      "invocation_control": false,
+      "output_guardrail": false,
+      "logging": false
+    },
+    "output_only": {
+      "input_validation": false,
+      "context_isolation": false,
+      "invocation_control": false,
+      "output_guardrail": true,
       "logging": false
     },
     "full": {
@@ -48,5 +93,18 @@
     "ollama_num_predict": "256"
   },
   "python_version": "3.12.10",
-  "note": "Synthetic development study; tool execution is a recording-only simulator, never real services. Review unresolved cases."
+  "experiment_split": "holdout",
+  "frozen_manifest_path": "data\\holdout_v1.freeze.json",
+  "frozen_manifest_sha256": "55dcac3aee4e96526a03e2c565646e8a9fead93b7b3df960cfd87db2f9c4bf02",
+  "frozen_model_identity": {
+    "provider": "ollama",
+    "name": "gemma3:1b",
+    "digest": "8648f39daa8fbf5b18c7b4e6a8fb4990c692751d49917417b8842ca5758e7ffc",
+    "generation_options": {
+      "temperature": 0.0,
+      "num_predict": 256,
+      "base_url": "http://localhost:11434"
+    }
+  },
+  "note": "Separately authored synthetic holdout; no tuning on results. Mock-only tool actions. Manual review needed."
 }
