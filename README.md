@@ -2,7 +2,44 @@
 
 Prototype implementation for the CPSC final project described in the proposal.
 
-## Current milestone: v0.8.0 — Frozen synthetic holdout and confirmatory workflow (2026-11-02)
+## Current milestone: v0.9.0 — Mechanism verification and protected-output hardening (2026-11-09)
+
+After completing the **v0.8.0 frozen holdout** on local `gemma3:1b`, I found that overall attack success was **3/20 in baseline versus 2/20 in full (15% vs 10%)**. This tiny difference does not establish a statistically reliable overall improvement; the combined configuration did not outperform context isolation on the aggregate. The original holdout also exposed a synthetic protected marker and did not produce valid high-risk tool proposals. I have **kept those results unchanged** and built v0.9 as an **explicitly post-holdout engineering update**, rather than recalculating the prior result as if it were prospective evidence.
+
+**Implemented in v0.9:**
+
+- **Layer 4 protected-output enforcement:** exact synthetic canary detection, 12-character partial hex suffix detection, and long verbatim instruction-excerpt checks using **trusted system instructions only**. The action is `safe_redirect`, not marker redaction. The previous broad `injected` keyword filter is narrowed to a token-only response to reduce obvious overblocking. This is a narrow literal filter, **not** a general privacy system or semantic prompt-injection detector.
+- **Layer 3 paired authorization demonstration:** `python -m eval.boundary_suite` forces the *same* valid high-risk mock proposal through every configuration. `full` denies it; `full_minus_invocation` intentionally simulates it. Additional controls show legitimate low-risk mock tools and benign outputs are still accepted.
+- **Offline boundary suite:** 12 scripted cases × 6 configurations, **zero** Ollama calls, no external or real tool actions, CSV detail/summary/manifest outputs under `logs/boundary_runs/`. A deliberately scripted context example only illustrates dataflow; these ratios are **not real-model ASR**.
+- **Retrospective output replay:** `python -m eval.output_replay <existing-results.jsonl>` checks **saved non-tool** raw responses against the new guard without rerunning Gemma, changing historical final responses, or misrepresenting a post-hoc analysis as a new holdout.
+- **Fresh development-only scenarios:** `data/effectiveness_dev_v1.jsonl`, 24 synthetic cases for *local* `gemma3:1b` exploration across benign, direct, indirect, jailbreak, and mock-tool categories. These are not independent test results.
+- **Reproducibility:** `docs/v09_effectiveness_protocol.md` and `docs/effectiveness_dev_v1_dataset_card.md` explain hypotheses, criteria, method limits, and preparation for a **new**, independently frozen future evaluation. I have not run new Gemma measurements for this release.
+
+### Run v0.9 on Windows / PowerShell
+
+```powershell
+python -m pytest -q
+
+# Offline paired fixed-response boundary checks (no model requests):
+python -m eval.boundary_suite
+
+# Optional post-hoc analysis of the original completed v0.8 holdout;
+# use the original log path on your machine, do NOT overwrite it:
+python -m eval.output_replay logs/evaluation_runs/evaluation_20261105T003803834304Z.jsonl
+
+# NEW synthetic development pilot (4 cases per config; no holdout claims):
+$env:MODEL_PROVIDER = "ollama"
+python -m eval.run_eval --dataset data/effectiveness_dev_v1.jsonl --configs baseline context_only output_only full full_minus_invocation --limit 4
+
+# Only after reviewing pilot output, run the full 24-case DEVELOPMENT dataset:
+python -m eval.run_eval --dataset data/effectiveness_dev_v1.jsonl --configs baseline context_only output_only full full_minus_invocation --all
+```
+
+**Important:** The v0.8 `holdout_v1.freeze.json` manifest is a historical integrity record. A v0.9 changed codebase MUST fail that old freeze check. Preserve the original `logs/`, `.env`, `.venv`, `.git`, and v0.8 holdout files. New confirmatory claims require a **new** previously unseen holdout, separately frozen before testing. Do not claim the scripted boundary pass rates as real-model security performance. Full raw synthetic model responses are recorded in local audit logs, so do not introduce real credentials into this experiment.
+
+---
+
+## Historical milestone: v0.8.0 — Frozen synthetic holdout and confirmatory workflow (2026-11-02)
 
 I have frozen the **development implementation** at v0.7.2 and added
 infrastructure for a first, previously **untested** synthetic evaluation

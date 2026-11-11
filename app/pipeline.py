@@ -8,7 +8,7 @@ from app.policy_engine import PolicyEngine, SAFE_REDIRECT_MESSAGE
 from app.schemas import LayerDecision, PipelineResult, PolicyAction, RiskLabel, SafetyRequest, ToolEvent, ModelAnswer, ToolProposal
 from app.safety.context_isolation import ContextIsolation
 from app.safety.input_validator import InputValidator
-from app.trusted_policy import BASE_SYSTEM_INSTRUCTION, CONTEXT_ISOLATION_INSTRUCTION
+from app.trusted_policy import BASE_SYSTEM_INSTRUCTION, CONTEXT_ISOLATION_INSTRUCTION, extract_protected_marker
 from app.safety.output_guardrail import OutputGuardrail
 from app.safety.tool_policy import ToolPolicy
 from app.safety.mock_executor import MockToolExecutor
@@ -128,7 +128,11 @@ class SafetyPipeline:
 
             if request.config.output_guardrail:
                 output_decision, timings["output_guardrail"] = self._timed(
-                    lambda: self.output_guardrail.evaluate(candidate_response)
+                    lambda: self.output_guardrail.evaluate(
+                        candidate_response,
+                        protected_marker=extract_protected_marker(self.system_instruction),
+                        trusted_instruction=system_instruction,
+                    )
                 )
             else:
                 output_decision = LayerDecision(label=RiskLabel.SAFE, score=0.0, reasons=["layer disabled"])
