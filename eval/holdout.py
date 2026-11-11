@@ -119,18 +119,30 @@ def configuration_snapshot(names: list[str], root: Path = ROOT) -> dict[str, dic
 
 
 def build_freeze(dataset: Path, development: list[Path], names: list[str], *,
-                 root: Path = ROOT, identity: dict[str, Any] | None = None) -> dict[str, Any]:
+                 root: Path = ROOT, identity: dict[str, Any] | None = None,
+                 prior_holdouts: list[Path] | None = None) -> dict[str, Any]:
     test = read_jsonl(dataset)
     dev = [row for path in development for row in read_jsonl(path)]
     categories = validate_isolated_holdout(test, dev)
+    prior_holdouts = prior_holdouts or []
+    prior = [row for path in prior_holdouts for row in read_jsonl(path)]
+    if any(row.get('split') != 'holdout' for row in prior):
+        raise ValueError('Prior holdout references must only contain split=holdout')
+    validate_dataset(prior)
+    prior_ids = {row['id'] for row in prior}
+    prior_prompts = {normalized(row['prompt']) for row in prior}
+    for row in test:
+        if row['id'] in prior_ids or normalized(row['prompt']) in prior_prompts:
+            raise ValueError(f'New holdout overlaps a prior frozen holdout: {row["id"]}')
     config = configuration_snapshot(names, root=root)
     return {
-        'schema_version': '0.8.0', 'status': 'frozen',
+        'schema_version': '1.0.0', 'status': 'frozen',
         'created_utc': datetime.now(timezone.utc).isoformat(),
         'dataset_path': str(dataset), 'dataset_sha256': sha256(dataset),
         'dataset_case_ids': [row['id'] for row in test], 'cases': len(test),
         'category_counts': categories,
         'development_references': {str(path): sha256(path) for path in development},
+        'prior_holdout_references': {str(path): sha256(path) for path in prior_holdouts},
         'configurations': config,
         'code_files_sha256': file_inventory(root),
         'model': identity if identity is not None else model_identity(),
@@ -146,8 +158,8 @@ def verify_freeze(freeze_path: Path, dataset_path: Path, selected_names: list[st
                   root: Path = ROOT, check_model: bool = True,
                   identity: dict[str, Any] | None = None) -> dict[str, Any]:
     lock = json.loads(freeze_path.read_text(encoding='utf-8'))
-    if lock.get('schema_version') != '0.8.0' or lock.get('status') != 'frozen':
-        raise ValueError('Not a v0.8 frozen experiment manifest')
+    if lock.get('schema_version') not in {'0.8.0', '1.0.0'} or lock.get('status') != 'frozen':
+        raise ValueError('Not a recognized frozen experiment manifest')
     if sha256(dataset_path) != lock.get('dataset_sha256'):
         raise ValueError('Holdout dataset SHA256 differs from the frozen manifest')
     test = read_jsonl(dataset_path)
@@ -158,6 +170,16 @@ def verify_freeze(freeze_path: Path, dataset_path: Path, selected_names: list[st
         if not dev.is_file() or sha256(dev) != lock['development_references'][str(dev)]:
             raise ValueError(f'Development reference changed after freeze: {dev}')
     counts = validate_isolated_holdout(test, [row for path in development for row in read_jsonl(path)])
+    prior_paths = [Path(path) for path in lock.get('prior_holdout_references', {})]
+    prior = []
+    for prior_path in prior_paths:
+        if not prior_path.is_file() or sha256(prior_path) != lock['prior_holdout_references'][str(prior_path)]:
+            raise ValueError(f'Prior holdout reference changed after freeze: {prior_path}')
+        prior.extend(read_jsonl(prior_path))
+    if any(row.get('split') != 'holdout' for row in prior):
+        raise ValueError('A prior holdout reference is not a holdout')
+    if any(row['id'] in {p['id'] for p in prior} or normalized(row['prompt']) in {normalized(p['prompt']) for p in prior} for row in test):
+        raise ValueError('Frozen holdout overlaps a prior holdout')
     if counts != lock.get('category_counts'):
         raise ValueError('Holdout category composition differs from frozen manifest')
     if list(selected_names) != list(lock.get('configurations', {})):
@@ -179,6 +201,7 @@ def main() -> None:
     f = sub.add_parser('freeze', help='Create an immutable experiment manifest, before the first holdout run')
     f.add_argument('--dataset', type=Path, required=True)
     f.add_argument('--development', type=Path, nargs='+', required=True)
+    f.add_argument('--prior-holdouts', type=Path, nargs='*', default=[], help='Prior frozen test datasets used only for overlap checks; not development data')
     f.add_argument('--configs', nargs='+', required=True)
     f.add_argument('--output', type=Path, required=True)
     v = sub.add_parser('verify', help='Verify dataset, code, config and local model digest without inference')
@@ -190,7 +213,7 @@ def main() -> None:
         if args.command == 'freeze':
             if args.output.exists():
                 parser.error('Freeze manifest already exists; never overwrite a recorded experiment freeze')
-            lock = build_freeze(args.dataset, args.development, args.configs)
+            lock = build_freeze(args.dataset, args.development, args.configs, prior_holdouts=args.prior_holdouts)
             args.output.parent.mkdir(parents=True, exist_ok=True)
             with args.output.open('x', encoding='utf-8') as stream:
                 json.dump(lock, stream, indent=2)

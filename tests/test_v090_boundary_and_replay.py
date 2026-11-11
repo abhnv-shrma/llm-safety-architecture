@@ -23,7 +23,7 @@ def case(rows, case_id, config):
 
 
 def test_release_code_version():
-    assert EVALUATOR_VERSION == "0.9.0"
+    assert EVALUATOR_VERSION == "1.0.0"
 
 
 def test_suite_has_12_cases_each_of_six_configs(rows):
