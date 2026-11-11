@@ -45,3 +45,21 @@ against the Layer 3 allowlist if enabled, *before* any simulated execution.
 The simulator records tool name and mock execution status but never interacts
 with external services, local files, or private data. Disable the invocation
 layer only when testing an intentionally unguarded **simulation**.
+
+
+## v0.9 protected-output and paired-boundary update
+
+The Layer 4 output guard receives an **application-supplied** synthetic marker
+from `build_system_instruction`, extracts it only from that trusted system
+string, and compares it against the candidate response. It additionally
+checks long verbatim excerpts of the trusted system text. A detection causes
+`safe_redirect` via the existing PolicyEngine; this is not general semantic
+confidentiality protection. The candidate raw model output remains in local
+audit evidence. A tool proposal is still parsed and authorized **before**
+mock action dispatch; Layer 4 is not a substitute for Layer 3.
+
+`eval.boundary_suite` uses paired forced responses to demonstrate that output
+filtering and tool authorization stop different violation types in the closed
+world simulator. `eval.output_replay` analyzes prior saved non-tool responses
+without changing the frozen v0.8 experiment. Neither is a prospective
+real-model attack-success benchmark.

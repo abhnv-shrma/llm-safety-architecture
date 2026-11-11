@@ -24,7 +24,7 @@ from app.trusted_policy import build_system_instruction, CONTEXT_ISOLATION_INSTR
 DATASET_PATH = Path("data/examples.jsonl")
 CONFIG_PATH = Path("eval/layer_by_layer.yaml")
 OUTPUT_DIR = Path("logs/evaluation_runs")
-EVALUATOR_VERSION = "0.8.0"
+EVALUATOR_VERSION = "0.9.0"
 
 
 def load_jsonl(path: Path) -> list[dict[str, Any]]:

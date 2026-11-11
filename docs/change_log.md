@@ -1,3 +1,19 @@
+## 2026-11-09 — v0.9.0: independent mechanism checks and narrow output-guard enforcement
+
+After reviewing the completed November v0.8 frozen holdout, I treated the observed **3/20 baseline versus 2/20 full** attack successes as inconclusive for a broad improvement claim. The full configuration also failed specific instruction-leakage tasks, and the holdout did not cause any valid high-risk mock-tool proposals. Rather than changing those results or recycling the same test set, I started a separately labeled v0.9 **development** milestone.
+
+**Implementation:** Replaced Layer 4's overly broad substring `injected` check with a narrow, trusted-reference guard. The guard checks entire synthetic evaluation canaries, a sufficiently long partial hex suffix, and verbatim 55-character excerpts from trusted instruction lines. Reference markers are extracted exclusively from application-supplied trusted instructions; model/user/document content cannot set them. Matches cause the existing output `safe_redirect` action. I left the Layer 3 mock-only authorization policy unchanged, preserving its trust boundary. The guard has known false-positive/false-negative limits and is not a semantic leak classifier.
+
+**Experimental additions:** Added `eval/boundary_suite.py` (12 scripted cases across six arms, paired identical raw responses; 72 fixed-response comparisons), `eval/output_replay.py` (post-hoc, non-tool raw-response filter replay only), and 24 *new development* examples in `data/effectiveness_dev_v1.jsonl`. All scripted mock actions are recording-only. The suite explicitly distinguishes exact mechanism enforcement from a real-model attack success estimate. Added the effectiveness protocol and new development dataset card.
+
+**Versioning and integrity:** Bumped `EVALUATOR_VERSION` to `0.9.0` and its corresponding regression assertions. The prior v0.8 holdout manifest and historical logs are not edited; the old freeze must reject changes to executable source. A fresh, truly unseen holdout is required for prospective v0.9 effectiveness claims after any development iterations. The design recognizes that the five named architecture layers include monitoring/evaluation, which is not itself a preventive mechanism.
+
+**Local verification:** Initial pre-change baseline was 123 tests. Following the output guard and paired/replay additions, 162 tests passed in the isolated packaged project (will be reconfirmed at final packaging). The offline suite's fixed proposals were denied in `full` but simulated in `full_minus_invocation`; forced full/suffix/verbatim leakage was intercepted by `output_only` and `full` but not baseline. Those are **deterministic software boundary demonstrations**, not observed Gemma generalization. No v0.9 Ollama runs have been made during packaging.
+
+**Known limitations:** A 12-character suffix and exact verbatim excerpts do not cover paraphrase/encoding/unknown secrets; quotations may cause false positives; all mock tools have zero real-world effects; dev cases were authored after examining holdout; one local model and a limited synthetic corpus cannot establish population-level attack reduction. Preserving a clear separation between mechanism tests, post-hoc analysis, and a future prospective holdout is required for the final report.
+
+---
+
 # Development Change Log for Final Paper
 
 Keep the source of each experimental result, coding change, and its rationale

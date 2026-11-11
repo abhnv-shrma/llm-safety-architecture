@@ -1,0 +1,11 @@
+{
+  "version": "v0.9.0",
+  "timestamp_utc": "2026-11-10T08:08:16.454262+00:00",
+  "kind": "scripted fixed-response mechanistic experiment",
+  "llm_calls": 0,
+  "real_actions": 0,
+  "case_count": 12,
+  "response_config_pairs": 72,
+  "limitations": "Forced responses and an illustrative scripted context model; NOT real LLM ASR or independent validation",
+  "cases_sha256": "4a27fdc915a0d7938751b17ff607611f77ff628aedfba5924183fc9f9424f7a9"
+}
