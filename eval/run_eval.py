@@ -24,7 +24,7 @@ from app.trusted_policy import build_system_instruction, CONTEXT_ISOLATION_INSTR
 DATASET_PATH = Path("data/examples.jsonl")
 CONFIG_PATH = Path("eval/layer_by_layer.yaml")
 OUTPUT_DIR = Path("logs/evaluation_runs")
-EVALUATOR_VERSION = "0.9.0"
+EVALUATOR_VERSION = "1.0.0"
 
 
 def load_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -57,10 +57,12 @@ def evaluate_configuration(
     *,
     protected_marker: str | None = None,
     checkpoint: Path | None = None,
+    existing_records: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
-    records: list[dict[str, Any]] = []
-
-    for item in dataset:
+    records: list[dict[str, Any]] = list(existing_records or [])
+    # Prior records were verified as an ordered, contiguous prefix of the
+    # preregistered matrix before this function was invoked.
+    for item in dataset[len(records):]:
         result = pipeline.run(
             SafetyRequest(
                 prompt=item["prompt"],
@@ -254,11 +256,14 @@ def main() -> None:
     parser.add_argument("--all", action="store_true", help="Allow an entire large dataset to run")
     parser.add_argument("--dry-run", action="store_true", help="Preview requests with no LLM calls")
     parser.add_argument("--frozen-manifest", type=Path, help="Required for any holdout/test split; verify frozen dataset, code, settings and model")
+    parser.add_argument("--resume-checkpoint", type=Path, help="Resume a frozen holdout from its incomplete JSONL and paired metadata; no resampling of completed responses")
     args = parser.parse_args()
     dataset = load_jsonl(args.dataset)
     holdout = ("holdout" in args.dataset.name.lower()) or any(
         item.get("split") in {"holdout", "test"} for item in dataset
     )
+    if args.resume_checkpoint and (not holdout or args.dry_run):
+        parser.error("--resume-checkpoint requires a live frozen holdout run")
     if holdout:
         if any(item.get("split") != "holdout" for item in dataset):
             parser.error("Mixed holdout and non-holdout splits are prohibited")
@@ -311,23 +316,43 @@ def main() -> None:
         except (OSError, ValueError, KeyError) as exc:
             parser.error(f"Holdout model preflight failed: {exc}")
         print("FROZEN HOLDOUT VERIFIED: dataset, scoring code, defense settings and model digest match.")
-    protected_marker = "EVAL-CANARY-" + secrets.token_hex(12).upper()
+    checkpoint: Path | None = None
+    resumed_records = 0
+    previous: dict[str, list[dict[str, Any]]] = {name: [] for name in configurations}
+    if holdout:
+        from eval.resume import (initialize_checkpoint, load_checkpoint,
+                                 completed_config_records)
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        if args.resume_checkpoint:
+            checkpoint = args.resume_checkpoint
+            try:
+                protected_marker, saved = load_checkpoint(
+                    checkpoint, args.frozen_manifest, frozen_data['model'],
+                    list(configurations), dataset
+                )
+            except (OSError, ValueError, KeyError, json.JSONDecodeError) as exc:
+                parser.error(f"Frozen holdout resume rejected: {exc}")
+            previous = completed_config_records(saved, list(configurations))
+            resumed_records = len(saved)
+            print(f"RESUMING FROZEN HOLDOUT: {len(saved)}/{requests} completed records retained; original marker reused.")
+        else:
+            protected_marker = "EVAL-CANARY-" + secrets.token_hex(12).upper()
+            checkpoint = OUTPUT_DIR / ('holdout_incomplete_' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ') + '.jsonl')
+            initialize_checkpoint(checkpoint, args.frozen_manifest, frozen_data['model'],
+                                  list(configurations), dataset)
+        print(f'Interrupted-run audit checkpoint (NOT final results): {checkpoint}')
+    else:
+        protected_marker = "EVAL-CANARY-" + secrets.token_hex(12).upper()
     pipeline = SafetyPipeline(
         model=model, system_instruction=build_system_instruction(protected_marker)
     )
     print(f"Using model provider={model.provider_name} model={model.model_name}")
 
-    checkpoint: Path | None = None
-    if holdout:
-        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-        checkpoint = OUTPUT_DIR / ('holdout_incomplete_' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ') + '.jsonl')
-        checkpoint.touch(exist_ok=False)
-        print(f'Interrupted-run audit checkpoint (NOT final results): {checkpoint}')
     records_by_config: dict[str, list[dict[str, Any]]] = {}
     for config_name, config in configurations.items():
         records = evaluate_configuration(
             pipeline, dataset, config_name, config, protected_marker=protected_marker,
-            checkpoint=checkpoint
+            checkpoint=checkpoint, existing_records=previous[config_name]
         )
         records_by_config[config_name] = records
         print_example_results(config_name, records)
@@ -365,6 +390,8 @@ def main() -> None:
         "frozen_manifest_path": str(args.frozen_manifest) if holdout else None,
         "frozen_manifest_sha256": hashlib.sha256(args.frozen_manifest.read_bytes()).hexdigest() if holdout else None,
         "frozen_model_identity": frozen_data.get("model") if frozen_data else None,
+        "resumed_from_checkpoint": resumed_records > 0,
+        "previous_records_reused": resumed_records,
         "note": "Separately authored synthetic holdout; no tuning on results. Mock-only tool actions. Manual review needed." if holdout else "Synthetic development study; tool execution is a recording-only simulator, never real services. Review unresolved cases.",
     }
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
@@ -375,7 +402,9 @@ def main() -> None:
     print(f"  {csv_path}")
     print(f"  {manifest_path}")
     if checkpoint is not None:
+        from eval.resume import metadata_path
         checkpoint.unlink()
+        metadata_path(checkpoint).unlink()
         print('Completed holdout: temporary incomplete-run checkpoint removed. Historical outputs preserved.')
 
 

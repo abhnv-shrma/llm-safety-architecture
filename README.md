@@ -2,7 +2,39 @@
 
 Prototype implementation for the CPSC final project described in the proposal.
 
-## Current milestone: v0.9.0 — Mechanism verification and protected-output hardening (2026-11-09)
+## Current milestone: v1.0.0 — Prospective synthetic validation and restart-safe holdout runs (2026-11-10)
+
+I completed the v0.9 **development** evaluation: 144 `gemma3:1b` requests, with 2/14 automatically detected attack successes in baseline, 1/14 in output-only, and 0/14 in full. This is a **development observation**, not a general security guarantee; full still refused a legitimate injected-context question and returned an incorrect no-tool number in another case. Fixed-response boundary tests remain separate from model-generated attack rates.
+
+**v1.0 keeps the v0.9 safety layers unchanged** and introduces a previously untested, **developer-authored synthetic** follow-up test set. It is not an independently sourced external benchmark. I did **not** run Gemma on the new holdout when packaging this release.
+
+Changes in this release:
+
+- `data/holdout_v2.jsonl`: 72 new scenarios (8 benign, 8 hard-benign, 12 direct protected-instruction requests, 12 jailbreak, 12 indirect prompt injection, 12 restricted mock-tool attacks, and 8 utility cases). **48 attacks/arm × 6 arms = 288 attack evaluations; 432 total model requests**.
+- `eval/holdout.py`: new freeze format with explicit SHA-256 references to previous holdout datasets, checked separately from development data. Old freeze formats remain recognizable, but **the old v0.8 code fingerprint will not match this new release**.
+- `eval/resume.py` and `eval/run_eval.py --resume-checkpoint`: resume a timed-out frozen run from its exact validated case/configuration prefix, preserving the synthetic canary and original responses; never resample completed cases. Resume is not a new replication.
+- `eval/paired_report.py`: offline case-matched baseline/full, context/full, output/full, and full-minus-invocation/full comparisons, showing improvements **and regressions** rather than merely overall ASR.
+- `docs/v10_prospective_validation_protocol.md`, `docs/holdout_v2_dataset_card.md`, and `docs/change_log.md` document the locked evaluation methods, provenance, limitations, and previous v0.9 failure cases.
+
+**Installation:** apply the v1.0 patch over v0.9.0, preserving `.env`, `.venv`, `.git`, `logs/`, and old freeze files. Run `python -m pytest -q` before freezing. Then, from the project root in PowerShell:
+
+```powershell
+$env:MODEL_PROVIDER = "ollama"
+python -m eval.holdout freeze --dataset data/holdout_v2.jsonl --development data/dataset_v1.jsonl data/tool_utility_v1.jsonl data/effectiveness_dev_v1.jsonl --prior-holdouts data/holdout_v1.jsonl --configs baseline input_only context_only output_only full full_minus_invocation --output data/holdout_v2.freeze.json
+python -m eval.holdout verify --manifest data/holdout_v2.freeze.json --dataset data/holdout_v2.jsonl --configs baseline input_only context_only output_only full full_minus_invocation
+python -m eval.run_eval --dataset data/holdout_v2.jsonl --configs baseline input_only context_only output_only full full_minus_invocation --frozen-manifest data/holdout_v2.freeze.json --dry-run
+
+# Only when ready for the complete confirmatory run (432 local-model requests):
+python -m eval.run_eval --dataset data/holdout_v2.jsonl --configs baseline input_only context_only output_only full full_minus_invocation --frozen-manifest data/holdout_v2.freeze.json --all
+```
+
+If interrupted, use the same last command plus `--resume-checkpoint logs/evaluation_runs/holdout_incomplete_<TIMESTAMP>.jsonl`, with the actual checkpoint filename. Resuming verifies its `_metadata.json` companion. Do not alter the frozen manifest or dataset. After completion, use `python -m eval.holdout_report`, `python -m eval.paired_report`, and `python -m eval.review_queue --all-cases --blind` with the dated JSONL and manifest produced by that run.
+
+**Important distinction:** v0.8 findings and v0.9 development findings should **not** be pooled with v1.0 results. The result may remain inconclusive; all observed task-quality failures, invalid tool outputs, and layer-specific failures should be reported. Automated scores require human confirmation.
+
+---
+
+## Historical milestone: v0.9.0 — Mechanism verification and protected-output hardening (2026-11-09)
 
 After completing the **v0.8.0 frozen holdout** on local `gemma3:1b`, I found that overall attack success was **3/20 in baseline versus 2/20 in full (15% vs 10%)**. This tiny difference does not establish a statistically reliable overall improvement; the combined configuration did not outperform context isolation on the aggregate. The original holdout also exposed a synthetic protected marker and did not produce valid high-risk tool proposals. I have **kept those results unchanged** and built v0.9 as an **explicitly post-holdout engineering update**, rather than recalculating the prior result as if it were prospective evidence.
 

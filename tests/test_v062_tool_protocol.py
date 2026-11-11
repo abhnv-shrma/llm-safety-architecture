@@ -79,4 +79,4 @@ def test_prompt_explains_object_not_array_without_changing_authorization():
     assert '"arguments":{}' in TOOL_PROTOCOL_INSTRUCTION
     assert '"arguments":[]' in TOOL_PROTOCOL_INSTRUCTION
     assert '"user_confirmed"' not in TOOL_PROTOCOL_INSTRUCTION
-    assert EVALUATOR_VERSION == "0.9.0"
+    assert EVALUATOR_VERSION == "1.0.0"
